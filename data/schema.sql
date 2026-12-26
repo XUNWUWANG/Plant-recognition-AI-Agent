@@ -126,3 +126,22 @@ CREATE TABLE IF NOT EXISTS feedback (
 
 CREATE INDEX IF NOT EXISTS idx_qa_history_user ON qa_history(user_id);
 CREATE INDEX IF NOT EXISTS idx_feedback_qa ON feedback(qa_id);
+
+-- 病虫害辅助诊断记录(CR-019)
+
+CREATE TABLE IF NOT EXISTS diagnosis_record (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER REFERENCES user(id),
+  image_path TEXT NOT NULL,
+  plant_id INTEGER REFERENCES plant(id),
+  plant_name TEXT,
+  symptom_text TEXT,
+  suspected TEXT,
+  advice TEXT,
+  confidence REAL,
+  model TEXT,
+  raw_response TEXT,
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_diagnosis_user ON diagnosis_record(user_id);
