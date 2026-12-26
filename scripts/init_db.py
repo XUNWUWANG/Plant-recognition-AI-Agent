@@ -73,8 +73,11 @@ def _ensure_kb_columns(conn):
 
 
 def init_db(db_path=None, force=False, schema_path=SCHEMA_PATH, verbose=True,
-            admin_password=None):
-    """建表并导入知识库;返回统计字典。可用 --force 重新从文本导入。"""
+            admin_password=None, create_admin=True):
+    """建表并导入知识库;返回统计字典。可用 --force 重新从文本导入。
+
+    create_admin=False 时不自动创建 admin(CR-027:Web 首次启动交给 /setup 引导)。
+    """
     db_path = db_path or st.DB_PATH
     os.makedirs(os.path.dirname(os.path.abspath(db_path)), exist_ok=True)
     conn = sqlite3.connect(db_path)
@@ -97,7 +100,8 @@ def init_db(db_path=None, force=False, schema_path=SCHEMA_PATH, verbose=True,
         if verbose:
             print(f"数据库已存在知识库数据,跳过导入:{db_path}")
             print(f"植物 {stats['plants']} / 别名 {stats['aliases']} / 片段 {stats['chunks']}")
-        _ensure_admin(db_path, admin_password, verbose)
+        if create_admin:
+            _ensure_admin(db_path, admin_password, verbose)
         return stats
 
     chunks = rag._parse_kb()
@@ -138,7 +142,8 @@ def init_db(db_path=None, force=False, schema_path=SCHEMA_PATH, verbose=True,
     if verbose:
         print(f"已初始化数据库:{db_path}")
         print(f"植物 {stats['plants']} / 别名 {stats['aliases']} / 片段 {stats['chunks']}")
-    _ensure_admin(db_path, admin_password, verbose)
+    if create_admin:
+        _ensure_admin(db_path, admin_password, verbose)
     return stats
 
 

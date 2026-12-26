@@ -41,9 +41,10 @@ def change_password_fn(token, old_password, new_password, db_path=None):
     try:
         auth_service.change_password(user["id"], old_password, new_password,
                                      db_path=db_path)
+        auth_service.logout_other_sessions(user["id"], token)
     except Exception as e:  # noqa: BLE001
         return f"修改失败: {e}"
-    return "密码已修改,请重新登录。"
+    return "密码已修改。"
 
 
 def run_qa(img, route_label, question, token=None, db_path=None):

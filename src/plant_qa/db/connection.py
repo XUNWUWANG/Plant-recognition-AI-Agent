@@ -76,7 +76,7 @@ def ensure_db(path=None):
     p = db_path(path)
     if not os.path.exists(p):
         from .._script_loader import load_script
-        load_script("init_db").init_db(p, verbose=True)
+        load_script("init_db").init_db(p, verbose=True, create_admin=False)
         return p
     ensure_schema(p)
     return p

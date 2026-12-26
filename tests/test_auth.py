@@ -89,6 +89,108 @@ class TestAuth(unittest.TestCase):
     def test_ensure_admin_idempotent(self):
         self.assertIsNone(auth.ensure_admin(self.db, verbose=False))
 
+    # ---------- CR-027:注册 / 首次设置 / 管理员用户操作 ----------
+
+    def _fresh_db(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        db = os.path.join(tmp.name, "fresh.db")
+        init_mod.init_db(db, verbose=False, create_admin=False)
+        return db
+
+    def test_init_without_admin_and_setup_admin_once(self):
+        db = self._fresh_db()
+        self.assertFalse(auth.has_users(db))
+        with self.assertRaises(ValueError):
+            auth.setup_admin("admin", "12345", db_path=db)  # 密码过短
+        with self.assertRaises(ValueError):
+            auth.setup_admin("ab", "secret1", db_path=db)  # 用户名过短
+        uid = auth.setup_admin("boss", "secret1", db_path=db)
+        user = auth.get_user(uid, db_path=db)
+        self.assertEqual(user["role"], "admin")
+        self.assertEqual(user["display_name"], "管理员")
+        self.assertTrue(auth.has_users(db))
+        with self.assertRaises(ValueError):
+            auth.setup_admin("boss2", "secret1", db_path=db)
+        self.assertIsNotNone(auth.login("boss", "secret1", db_path=db))
+
+    def test_register_validation_and_login(self):
+        uid = auth.register("new_user", "secret1", display_name=" 新人 ",
+                            db_path=self.db)
+        self.assertIsNotNone(uid)
+        for bad in ("ab", "a" * 21, "中文名", "bad name", "bad-name"):
+            with self.assertRaises(ValueError):
+                auth.register(bad, "secret1", db_path=self.db)
+        with self.assertRaises(ValueError):
+            auth.register("new_user", "secret1", db_path=self.db)
+        with self.assertRaises(ValueError):
+            auth.register("other_user", "12345", db_path=self.db)
+        token = auth.login("new_user", "secret1", db_path=self.db)
+        user = auth.get_user_by_token(token, db_path=self.db)
+        self.assertEqual(user["role"], "user")
+        self.assertEqual(user["display_name"], "新人")
+
+    def test_admin_create_reset_and_session_invalidation(self):
+        auth.create_user("alice", "alice-pw", db_path=self.db)
+        alice = auth.get_user_by_token(
+            auth.login("alice", "alice-pw", db_path=self.db), db_path=self.db)
+        with self.assertRaises(ValueError):
+            auth.admin_create_user("x", "secret1", db_path=self.db)
+        with self.assertRaises(ValueError):
+            auth.admin_create_user("alice", "secret1", db_path=self.db)
+        uid = auth.admin_create_user("carol", "secret1", role="admin",
+                                     display_name="Carol", db_path=self.db)
+        self.assertEqual(auth.get_user(uid, db_path=self.db)["role"], "admin")
+
+        t1 = auth.login("alice", "alice-pw", db_path=self.db)
+        t2 = auth.login("alice", "alice-pw", db_path=self.db)
+        self.assertEqual(auth.set_password(alice["id"], "newpass1", db_path=self.db),
+                         "alice")
+        self.assertIsNone(auth.get_user_by_token(t1, db_path=self.db))
+        self.assertIsNone(auth.get_user_by_token(t2, db_path=self.db))
+        self.assertIsNone(auth.login("alice", "alice-pw", db_path=self.db))
+        with self.assertRaises(ValueError):
+            auth.set_password(alice["id"], "123", db_path=self.db)
+
+        keep = auth.login("alice", "newpass1", db_path=self.db)
+        other = auth.login("alice", "newpass1", db_path=self.db)
+        self.assertEqual(auth.logout_other_sessions(alice["id"], keep), 1)
+        self.assertIsNotNone(auth.get_user_by_token(keep, db_path=self.db))
+        self.assertIsNone(auth.get_user_by_token(other, db_path=self.db))
+
+        # 禁用立即踢掉会话且不能登录;重新启用后可登录
+        auth.set_active(alice["id"], False, operator_id=1, db_path=self.db)
+        self.assertIsNone(auth.get_user_by_token(keep, db_path=self.db))
+        self.assertIsNone(auth.login("alice", "newpass1", db_path=self.db))
+        auth.set_active(alice["id"], True, operator_id=1, db_path=self.db)
+        self.assertIsNotNone(auth.login("alice", "newpass1", db_path=self.db))
+
+    def test_admin_protection_rules(self):
+        admin = auth.get_user(1, db_path=self.db)
+        auth.create_user("alice", "alice-pw", db_path=self.db)
+        alice = auth.get_user_by_token(
+            auth.login("alice", "alice-pw", db_path=self.db), db_path=self.db)
+
+        # 不能禁用/降级自己
+        with self.assertRaises(ValueError):
+            auth.set_active(admin["id"], False, operator_id=admin["id"], db_path=self.db)
+        with self.assertRaises(ValueError):
+            auth.set_role(admin["id"], "user", operator_id=admin["id"], db_path=self.db)
+        # 不能禁用/降级最后一个启用的管理员
+        with self.assertRaises(ValueError):
+            auth.set_active(admin["id"], False, operator_id=alice["id"], db_path=self.db)
+        with self.assertRaises(ValueError):
+            auth.set_role(admin["id"], "user", operator_id=alice["id"], db_path=self.db)
+        # 有第二个启用管理员后可以降级原管理员
+        admin2 = auth.admin_create_user("admin2", "secret1", role="admin",
+                                        db_path=self.db)
+        auth.set_role(alice["id"], "admin", operator_id=admin["id"], db_path=self.db)
+        auth.set_role(admin["id"], "user", operator_id=admin2, db_path=self.db)
+        self.assertEqual(auth.get_user(admin["id"], db_path=self.db)["role"], "user")
+        # 角色非法
+        with self.assertRaises(ValueError):
+            auth.set_role(alice["id"], "root", operator_id=admin2, db_path=self.db)
+
     def test_ui_requires_login_and_records_history(self):
         from plant_qa.services import account as plant_ui
 

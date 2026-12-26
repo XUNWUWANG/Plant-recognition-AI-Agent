@@ -22,7 +22,7 @@ _DB = os.path.join(_TMP, "app.db")
 os.environ["APP_DB_PATH"] = _DB
 init_mod.init_db(_DB, verbose=False, admin_password="adminpw")
 auth.create_user("alice", "alicepw", role="user", db_path=_DB)
-auth.create_user("bob", "bobpw", role="user", db_path=_DB)
+auth.create_user("bob", "bobpw1", role="user", db_path=_DB)
 
 from plant_qa.web.app import app  # noqa: E402
 
@@ -101,7 +101,7 @@ class TestWebUserRoutes(unittest.TestCase):
     def test_messages_and_announcements(self):
         alice = auth.get_user_by_token(auth.login("alice", "alicepw", db_path=_DB),
                                        db_path=_DB)
-        bob = auth.get_user_by_token(auth.login("bob", "bobpw", db_path=_DB),
+        bob = auth.get_user_by_token(auth.login("bob", "bobpw1", db_path=_DB),
                                      db_path=_DB)
         client, _ = _login("alice", "alicepw")
         before = client.get("/api/messages").json()["unread"]
@@ -116,7 +116,7 @@ class TestWebUserRoutes(unittest.TestCase):
         self.assertIn("系统公告", client.get("/").text)
 
         # 普通用户不能标记他人消息
-        bob_client, _ = _login("bob", "bobpw")
+        bob_client, _ = _login("bob", "bobpw1")
         bad = bob_client.post(f"/api/messages/{mid}/read")
         self.assertFalse(bad.json()["ok"])
         ok = client.post(f"/api/messages/{mid}/read")
@@ -125,16 +125,16 @@ class TestWebUserRoutes(unittest.TestCase):
         self.assertEqual(bob["username"], "bob")
 
     def test_change_password(self):
-        client, _ = _login("bob", "bobpw")
+        client, _ = _login("bob", "bobpw1")
         bad = client.post("/api/change-password",
                           json={"old_password": "x", "new_password": "new"})
         self.assertFalse(bad.json()["ok"])
         ok = client.post("/api/change-password",
-                         json={"old_password": "bobpw", "new_password": "bobpw2"})
+                         json={"old_password": "bobpw1", "new_password": "bobpw2"})
         self.assertTrue(ok.json()["ok"])
         auth.change_password(
             auth.get_user_by_token(auth.login("bob", "bobpw2", db_path=_DB),
-                                   db_path=_DB)["id"], "bobpw2", "bobpw",
+                                   db_path=_DB)["id"], "bobpw2", "bobpw1",
             db_path=_DB)
 
 
