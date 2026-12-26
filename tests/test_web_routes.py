@@ -126,12 +126,16 @@ class TestWebUserRoutes(unittest.TestCase):
 
     def test_change_password(self):
         client, _ = _login("bob", "bobpw1")
+        other, _ = _login("bob", "bobpw1")
         bad = client.post("/api/change-password",
                           json={"old_password": "x", "new_password": "new"})
         self.assertFalse(bad.json()["ok"])
         ok = client.post("/api/change-password",
                          json={"old_password": "bobpw1", "new_password": "bobpw2"})
         self.assertTrue(ok.json()["ok"])
+        # CR-027:保留当前会话,踢掉该用户其他会话
+        self.assertEqual(client.get("/qa").status_code, 200)
+        self.assertEqual(other.get("/qa", follow_redirects=False).status_code, 302)
         auth.change_password(
             auth.get_user_by_token(auth.login("bob", "bobpw2", db_path=_DB),
                                    db_path=_DB)["id"], "bobpw2", "bobpw1",
@@ -139,7 +143,7 @@ class TestWebUserRoutes(unittest.TestCase):
 
 
 ADMIN_PAGES = ["/admin", "/admin/plants", "/admin/eval", "/admin/kb",
-               "/admin/messages", "/admin/data"]
+               "/admin/messages", "/admin/data", "/admin/users"]
 
 
 def _row(sql, params=()):
@@ -284,6 +288,216 @@ class TestWebAdminRoutes(unittest.TestCase):
         self.assertNotEqual(
             (_row("SELECT description FROM plant WHERE name='绿萝'") or {}).get("description"),
             "dry")
+
+
+class TestWebSetupAndRegister(unittest.TestCase):
+    """CR-027:/setup 首次设置、/register 自助注册与 /admin/users 用户管理。"""
+
+    def _fresh_db(self, admin_password=None):
+        from plant_qa.db.connection import query_one
+
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        db = os.path.join(tmp, "fresh.db")
+        if admin_password:
+            init_mod.init_db(db, verbose=False, admin_password=admin_password)
+        else:
+            init_mod.init_db(db, verbose=False, create_admin=False)
+        old = os.environ.get("APP_DB_PATH")
+        os.environ["APP_DB_PATH"] = db
+
+        def _restore():
+            if old is None:
+                os.environ.pop("APP_DB_PATH", None)
+            else:
+                os.environ["APP_DB_PATH"] = old
+
+        self.addCleanup(_restore)
+        return db, query_one
+
+    def test_first_run_setup_flow(self):
+        db, query_one = self._fresh_db()
+        client = TestClient(app)
+        for path in ("/", "/login", "/register", "/admin"):
+            r = client.get(path, follow_redirects=False)
+            self.assertEqual(r.status_code, 302, path)
+            self.assertEqual(r.headers["location"], "/setup", path)
+        r = client.get("/setup")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("首次设置管理员", r.text)
+        # 静态资源在无用户时仍可访问
+        self.assertEqual(client.get("/static/css/app.css").status_code, 200)
+
+        r = client.post("/setup", data={"username": "admin", "password": "secret1",
+                                        "password2": "secret2"},
+                        follow_redirects=False)
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("两次输入的密码不一致", r.text)
+        r = client.post("/setup", data={"username": "ab", "password": "secret1",
+                                        "password2": "secret1"},
+                        follow_redirects=False)
+        self.assertEqual(r.status_code, 400)
+        r = client.post("/setup", data={"username": "admin", "password": "123",
+                                        "password2": "123"},
+                        follow_redirects=False)
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("密码至少 6 位", r.text)
+
+        r = client.post("/setup", data={"username": "boss", "password": "secret1",
+                                        "password2": "secret1"},
+                        follow_redirects=False)
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(r.headers["location"], "/admin")
+        self.assertEqual(client.get("/admin").status_code, 200)
+        row = query_one("SELECT role, display_name FROM user WHERE username='boss'",
+                        path=db)
+        self.assertEqual(row["role"], "admin")
+        self.assertEqual(row["display_name"], "管理员")
+
+        # 已有用户后 /setup 不再可用
+        r = TestClient(app).get("/setup", follow_redirects=False)
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(r.headers["location"], "/login")
+        r = TestClient(app).post("/setup", data={
+            "username": "boss2", "password": "secret1", "password2": "secret1"},
+            follow_redirects=False)
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(r.headers["location"], "/login")
+        self.assertIsNone(query_one("SELECT id FROM user WHERE username='boss2'", path=db))
+
+    def test_register_flow(self):
+        client = TestClient(app)
+        self.assertIn("/register", client.get("/login").text)
+        r = client.get("/register")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("注册账号", r.text)
+
+        r = client.post("/register", data={
+            "username": "reg_user", "password": "secret1", "password2": "secret2",
+            "display_name": "注册用户"}, follow_redirects=False)
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("两次输入的密码不一致", r.text)
+        self.assertIn('value="reg_user"', r.text)
+        r = client.post("/register", data={
+            "username": "ab", "password": "secret1", "password2": "secret1"},
+            follow_redirects=False)
+        self.assertEqual(r.status_code, 400)
+        r = client.post("/register", data={
+            "username": "reg_user", "password": "123", "password2": "123"},
+            follow_redirects=False)
+        self.assertEqual(r.status_code, 400)
+
+        r = client.post("/register", data={
+            "username": "reg_user", "password": "secret1", "password2": "secret1",
+            "display_name": "注册用户"}, follow_redirects=False)
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(r.headers["location"], "/")
+        self.assertEqual(client.get("/").status_code, 200)
+        row = _row("SELECT role, display_name FROM user WHERE username='reg_user'")
+        self.assertEqual(row["role"], "user")
+        self.assertEqual(row["display_name"], "注册用户")
+
+        # 重名
+        r = TestClient(app).post("/register", data={
+            "username": "reg_user", "password": "secret1", "password2": "secret1"},
+            follow_redirects=False)
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("用户名已存在", r.text)
+        # 已登录访问 /login /register 跳回首页
+        for path in ("/login", "/register"):
+            r = client.get(path, follow_redirects=False)
+            self.assertEqual(r.status_code, 302, path)
+            self.assertEqual(r.headers["location"], "/", path)
+
+    def test_admin_users_page_and_actions(self):
+        db, query_one = self._fresh_db(admin_password="adminpw")
+        target_id = auth.create_user("target", "targetpw", role="user",
+                                     display_name="目标用户", db_path=db)
+        admin, resp = _login("admin", "adminpw")
+        self.assertEqual(resp.status_code, 302)
+        r = admin.get("/admin/users")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("目标用户", r.text)
+        self.assertIn("新建用户", r.text)
+
+        # 新建用户
+        r = admin.post("/admin/users/create", data={
+            "username": "created", "password": "secret1", "role": "admin",
+            "display_name": "新建管理员"}, follow_redirects=False)
+        self.assertEqual(r.status_code, 303)
+        created = query_one("SELECT role, display_name FROM user WHERE username='created'",
+                            path=db)
+        self.assertEqual(created["role"], "admin")
+        self.assertEqual(created["display_name"], "新建管理员")
+        r = admin.post("/admin/users/create", data={
+            "username": "x", "password": "secret1"}, follow_redirects=False)
+        self.assertEqual(r.status_code, 303)
+        self.assertIn("err=", r.headers["location"])
+
+        # 重置密码:目标用户旧会话立即失效,旧密码不可登录,新密码可登录
+        tclient, _ = _login("target", "targetpw")
+        self.assertEqual(tclient.get("/qa").status_code, 200)
+        r = admin.post("/admin/users/reset-password", data={
+            "user_id": target_id, "new_password": "newpass1"},
+            follow_redirects=False)
+        self.assertEqual(r.status_code, 303)
+        self.assertIn("msg=", r.headers["location"])
+        self.assertEqual(tclient.get("/qa", follow_redirects=False).status_code, 302)
+        old, resp = _login("target", "targetpw")
+        self.assertEqual(resp.status_code, 400)
+        tclient, resp = _login("target", "newpass1")
+        self.assertEqual(resp.status_code, 302)
+
+        # 禁用:踢掉会话且不能登录;启用后恢复
+        r = admin.post("/admin/users/active", data={
+            "user_id": target_id, "active": "0"}, follow_redirects=False)
+        self.assertEqual(r.status_code, 303)
+        self.assertIn("msg=", r.headers["location"])
+        self.assertEqual(tclient.get("/qa", follow_redirects=False).status_code, 302)
+        _, resp = _login("target", "newpass1")
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(query_one("SELECT is_active FROM user WHERE id=?",
+                                   (target_id,), path=db)["is_active"], 0)
+        r = admin.post("/admin/users/active", data={
+            "user_id": target_id, "active": "1"}, follow_redirects=False)
+        self.assertEqual(r.status_code, 303)
+        _, resp = _login("target", "newpass1")
+        self.assertEqual(resp.status_code, 302)
+
+        # 改角色
+        r = admin.post("/admin/users/role", data={
+            "user_id": target_id, "role": "admin"}, follow_redirects=False)
+        self.assertEqual(r.status_code, 303)
+        self.assertEqual(query_one("SELECT role FROM user WHERE id=?",
+                                   (target_id,), path=db)["role"], "admin")
+        r = admin.post("/admin/users/role", data={
+            "user_id": target_id, "role": "user"}, follow_redirects=False)
+        self.assertEqual(r.status_code, 303)
+        self.assertEqual(query_one("SELECT role FROM user WHERE id=?",
+                                   (target_id,), path=db)["role"], "user")
+
+        # 保护规则:不能禁用/降级自己
+        admin_id = query_one("SELECT id FROM user WHERE username='admin'",
+                             path=db)["id"]
+        r = admin.post("/admin/users/active", data={
+            "user_id": admin_id, "active": "0"}, follow_redirects=False)
+        self.assertEqual(r.status_code, 303)
+        self.assertIn("err=", r.headers["location"])
+        self.assertEqual(query_one("SELECT is_active FROM user WHERE id=?",
+                                   (admin_id,), path=db)["is_active"], 1)
+        r = admin.post("/admin/users/role", data={
+            "user_id": admin_id, "role": "user"}, follow_redirects=False)
+        self.assertEqual(r.status_code, 303)
+        self.assertIn("err=", r.headers["location"])
+        self.assertEqual(query_one("SELECT role FROM user WHERE id=?",
+                                   (admin_id,), path=db)["role"], "admin")
+
+        # 普通用户不能访问管理端用户接口/页面
+        normal, _ = _login("target", "newpass1")
+        self.assertEqual(normal.get("/admin/users").status_code, 403)
+        r = normal.post("/admin/users/active", data={
+            "user_id": admin_id, "active": "0"}, follow_redirects=False)
+        self.assertEqual(r.status_code, 403)
 
 
 if __name__ == "__main__":

@@ -61,7 +61,7 @@ python -m plant_qa
 scripts\run_app.cmd
 ```
 
-首次启动会自动创建 `data/app.db`、导入 `kb/` 里的知识库种子,并创建管理员 `admin`(随机初始密码会打印在启动终端里,也可先手动运行 `python scripts/init_db.py` 查看)。登录后请尽快在 `/account` 修改密码。
+首次启动会自动创建 `data/app.db` 并导入 `kb/` 里的知识库种子。此时数据库里还没有任何账号,打开任意页面都会进入 `/setup` 首次设置页:填写管理员用户名(默认 `admin`,可改)和密码(至少 6 位)后自动创建管理员并进入管理端。也可以先手动运行 `python scripts/init_db.py`(它会直接创建 `admin` 并把随机初始密码打印在终端)。普通用户可在 `/login` 点「立即注册」自助注册;登录后可在 `/admin/users` 管理用户,或到 `/account` 修改自己的密码。
 
 > 嵌入模型默认 `Qwen/Qwen3-Embedding-0.6B`,首次运行会下载;国内网络可先 `set HF_ENDPOINT=https://hf-mirror.com`,下载完成后可设 `HF_HUB_OFFLINE=1` 离线启动。
 
@@ -69,7 +69,9 @@ scripts\run_app.cmd
 
 | 端 | 路径 | 作用 |
 |---|---|---|
+| 公共 | `/setup` | 首次设置管理员(仅数据库无任何用户时可用,完成后不可再访问) |
 | 公共 | `/login` | 登录(管理员登录后默认进入 `/admin`,普通用户进入 `/`) |
+| 公共 | `/register` | 自助注册(用户名 + 密码 + 确认密码,显示名选填;注册成功自动登录) |
 | 用户端 | `/` | 首页与功能入口 |
 | 用户端 | `/qa` | 识别问答:上传照片(可不上传)+ 输入问题,选择大模型/本地路线,查看 Markdown 结果、复制、评分反馈 |
 | 用户端 | `/diagnosis` | 病虫害辅助诊断:上传照片与描述,保存诊断记录 |
@@ -81,11 +83,22 @@ scripts\run_app.cmd
 | 管理端 | `/admin/eval` | 评测题、相关性标注与评测看板 |
 | 管理端 | `/admin/kb` | 知识文档上传、切片编辑/启停、重建索引 |
 | 管理端 | `/admin/messages` | 发布公告、给指定用户发消息 |
+| 管理端 | `/admin/users` | 用户管理:新建用户、重置密码、启用/禁用、改角色 |
 | 管理端 | `/admin/data` | 数据字典、基础数据导出/导入 |
 
+- 数据库里没有任何用户时,除 `/setup` 与 `/static/` 外的请求都 302 到 `/setup`
 - 普通用户访问 `/admin*` 返回 403;未登录访问任意页面 302 到 `/login?next=...`
 - 管理端写操作为 POST + 303 重定向;用户端交互通过 `fetch` 调用 JSON API
 - 页面为响应式布局(≤768px 侧栏折叠),CSS/JS 全部本地文件,无外部 CDN
+
+## 账号与用户管理
+
+- **首次启动**:空库访问任何页面 → `/setup` 创建第一个管理员(自动登录进入 `/admin`);之后 `/setup` 永久失效
+- **自助注册**:`/register` 填用户名(3–20 位字母/数字/下划线)+ 密码(至少 6 位)+ 确认密码,注册后角色固定为 `user` 并自动登录
+- **用户管理**(管理员,`/admin/users`):查看用户列表;新建用户(可选角色);重置密码(无需原密码);启用/禁用;调整角色 `user` ↔ `admin`
+- **保护规则**:不能禁用/修改自己的账号与角色;不能禁用/降级最后一个启用的管理员;不硬删除用户(只禁用,保留其历史数据)
+- **会话失效**:管理员重置密码或禁用后,该用户所有已登录会话立即失效;改角色下一次请求生效;用户在 `/account` 修改自己的密码会保留当前会话、踢掉该用户其他会话
+- **脚本方式**:`python scripts/init_db.py` 仍可手动建库并创建默认 `admin`(打印随机初始密码);`init_db(create_admin=False)` 仅供应用首次建库使用
 
 ## 目录结构
 
@@ -121,7 +134,7 @@ GraduationProject/
 │   ├── advice/               养护建议:检索 + LLM / 离线原文
 │   └── web/                  FastAPI 应用、Jinja2 模板、本地 CSS/JS
 ├── scripts/
-│   ├── init_db.py            初始化数据库:建表 + 导入 kb/ + 预置字典 + 创建 admin
+│   ├── init_db.py            初始化数据库:建表 + 导入 kb/ + 预置字典(手动运行会创建 admin)
 │   ├── export_chunks.py      从数据库导出 models/cache/chunks.json
 │   ├── import_kb_doc.py      导入新的 txt/md 知识文档
 │   ├── import_eval.py        把 data/eval/*.jsonl 评测题导入数据库

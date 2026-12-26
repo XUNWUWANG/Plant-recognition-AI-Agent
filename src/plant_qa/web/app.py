@@ -40,6 +40,17 @@ app.mount("/static", StaticFiles(directory=os.path.join(BASE_DIR, "static")),
           name="static")
 
 
+@app.middleware("http")
+async def first_run_setup_guard(request: Request, call_next):
+    """CR-027:数据库里没有任何用户时,除 /setup 与静态资源外全部引导到 /setup。"""
+    path = request.url.path
+    if path == "/setup" or path.startswith("/static/"):
+        return await call_next(request)
+    if not auth_service.has_users():
+        return RedirectResponse("/setup", status_code=302)
+    return await call_next(request)
+
+
 # ---------- 公共辅助 ----------
 
 def _landing(user):
@@ -125,6 +136,70 @@ async def http_exception_handler(request, exc):
             status_code=403)
     return JSONResponse({"ok": False, "error": str(exc.detail)},
                         status_code=exc.status_code)
+
+
+# ---------- 首次设置 / 注册(CR-027) ----------
+
+@app.get("/setup")
+def setup_page(request: Request):
+    if auth_service.has_users():
+        return RedirectResponse("/login", status_code=302)
+    return _render(request, "setup.html", title="首次设置", error=None,
+                   username="admin")
+
+
+@app.post("/setup")
+async def setup_submit(request: Request, username: str = Form(""),
+                       password: str = Form(""), password2: str = Form("")):
+    if auth_service.has_users():
+        return RedirectResponse("/login", status_code=302)
+    username = username.strip()
+    if password != password2:
+        return _render(request, "setup.html", status_code=400, title="首次设置",
+                       error="两次输入的密码不一致", username=username)
+    try:
+        auth_service.setup_admin(username, password)
+    except ValueError as e:
+        return _render(request, "setup.html", status_code=400, title="首次设置",
+                       error=str(e), username=username)
+    token = auth_service.login(username, password)
+    user = auth_service.get_user_by_token(token)
+    resp = RedirectResponse(_landing(user), status_code=302)
+    return set_session_cookie(resp, token)
+
+
+@app.get("/register")
+def register_page(request: Request):
+    user = get_current_user(request)
+    if user:
+        return RedirectResponse(_landing(user), status_code=302)
+    return _render(request, "register.html", title="注册", error=None,
+                   username="", display_name="")
+
+
+@app.post("/register")
+async def register_submit(request: Request, username: str = Form(""),
+                          password: str = Form(""), password2: str = Form(""),
+                          display_name: str = Form("")):
+    user = get_current_user(request)
+    if user:
+        return RedirectResponse(_landing(user), status_code=302)
+    username = username.strip()
+    display_name = display_name.strip()
+    if password != password2:
+        return _render(request, "register.html", status_code=400, title="注册",
+                       error="两次输入的密码不一致", username=username,
+                       display_name=display_name)
+    try:
+        auth_service.register(username, password,
+                              display_name=display_name or None)
+    except ValueError as e:
+        return _render(request, "register.html", status_code=400, title="注册",
+                       error=str(e), username=username,
+                       display_name=display_name)
+    token = auth_service.login(username, password)
+    resp = RedirectResponse("/", status_code=302)
+    return set_session_cookie(resp, token)
 
 
 # ---------- 登录 / 登出 ----------
@@ -361,6 +436,7 @@ def api_change_password(request: Request, data: PasswordIn):
     try:
         auth_service.change_password(user["id"], data.old_password,
                                      data.new_password)
+        auth_service.logout_other_sessions(user["id"], get_current_token(request))
     except Exception as e:  # noqa: BLE001
         return {"ok": False, "error": str(e)}
     return {"ok": True}
@@ -418,6 +494,80 @@ def admin_dashboard(request: Request):
     latest = admin_eval.dashboard(token, None)
     return _render(request, "admin/dashboard.html", user=user, active="admin",
                    title="总览", stats=stats, runs=runs, latest=latest)
+
+
+# ---------- 用户管理 /admin/users(CR-027) ----------
+
+@app.get("/admin/users")
+def admin_users_page(request: Request, msg: str = "", err: str = ""):
+    user, resp = _page_admin(request)
+    if resp:
+        return resp
+    users = auth_service.list_users()
+    return _render(request, "admin/users.html", user=user, active="users",
+                   title="用户管理", users=users, msg=msg, err=err)
+
+
+@app.post("/admin/users/create")
+def admin_users_create(request: Request, username: str = Form(""),
+                       password: str = Form(""), role: str = Form("user"),
+                       display_name: str = Form("")):
+    user, resp = _page_admin(request)
+    if resp:
+        return resp
+    try:
+        auth_service.admin_create_user(username, password, role=role,
+                                       display_name=display_name)
+        return _qredirect("/admin/users", msg=f"已创建用户 {username.strip()}",
+                          anchor="users")
+    except Exception as e:  # noqa: BLE001
+        return _qredirect("/admin/users", err=str(e), anchor="user-form")
+
+
+@app.post("/admin/users/reset-password")
+def admin_users_reset_password(request: Request, user_id: int = Form(...),
+                               new_password: str = Form("")):
+    user, resp = _page_admin(request)
+    if resp:
+        return resp
+    try:
+        name = auth_service.set_password(user_id, new_password)
+        return _qredirect("/admin/users",
+                          msg=f"已重置 {name} 的密码,该用户需重新登录",
+                          anchor="users")
+    except Exception as e:  # noqa: BLE001
+        return _qredirect("/admin/users", err=str(e), anchor="users")
+
+
+@app.post("/admin/users/role")
+def admin_users_role(request: Request, user_id: int = Form(...),
+                     role: str = Form("user")):
+    user, resp = _page_admin(request)
+    if resp:
+        return resp
+    try:
+        auth_service.set_role(user_id, role, operator_id=user["id"])
+        return _qredirect("/admin/users",
+                          msg=f"已更新用户 #{user_id} 的角色为 {role}",
+                          anchor="users")
+    except Exception as e:  # noqa: BLE001
+        return _qredirect("/admin/users", err=str(e), anchor="users")
+
+
+@app.post("/admin/users/active")
+def admin_users_active(request: Request, user_id: int = Form(...),
+                       active: str = Form("1")):
+    user, resp = _page_admin(request)
+    if resp:
+        return resp
+    enable = active == "1"
+    try:
+        auth_service.set_active(user_id, enable, operator_id=user["id"])
+        return _qredirect("/admin/users",
+                          msg=("已启用" if enable else "已禁用") + f"用户 #{user_id}",
+                          anchor="users")
+    except Exception as e:  # noqa: BLE001
+        return _qredirect("/admin/users", err=str(e), anchor="users")
 
 
 # ---------- 基础数据 /admin/plants ----------

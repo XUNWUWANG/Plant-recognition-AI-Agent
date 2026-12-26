@@ -1,0 +1,94 @@
+{% extends "layouts/admin.html" %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>用户管理</h1>
+    <p class="muted">新建用户、重置密码、启用/禁用、调整角色;不能禁用或修改自己的账号与角色。</p>
+  </div>
+</section>
+{% if msg %}<div class="alert alert-success">{{ msg }}</div>{% endif %}
+{% if err %}<div class="alert alert-error">{{ err }}</div>{% endif %}
+
+<section class="card" id="users">
+  <div class="card-head"><h2>用户列表({{ users|length }})</h2></div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr><th>ID</th><th>用户名</th><th>显示名</th><th>角色</th><th>状态</th>
+            <th>创建时间</th><th>最近登录</th><th>操作</th></tr>
+      </thead>
+      <tbody>
+      {% for u in users %}
+      <tr>
+        <td>{{ u.id }}</td>
+        <td>{{ u.username }}{% if u.id == user.id %}<span class="badge badge-primary">当前账号</span>{% endif %}</td>
+        <td>{{ u.display_name or '—' }}</td>
+        <td><span class="badge {{ 'badge-primary' if u.role == 'admin' else '' }}">{{ u.role }}</span></td>
+        <td>{% if u.is_active %}<span class="badge badge-primary">启用</span>{% else %}<span class="badge badge-danger">禁用</span>{% endif %}</td>
+        <td>{{ u.created_at or '—' }}</td>
+        <td>{{ u.last_login_at or '—' }}</td>
+        <td>
+          {% if u.id == user.id %}
+          <span class="muted">在「账号设置」修改自己的密码</span>
+          {% else %}
+          <form method="post" action="/admin/users/role" class="inline-form">
+            <input type="hidden" name="user_id" value="{{ u.id }}">
+            <select class="input" name="role" aria-label="角色" style="width:84px;padding:5px 8px">
+              <option value="user" {{ 'selected' if u.role == 'user' else '' }}>user</option>
+              <option value="admin" {{ 'selected' if u.role == 'admin' else '' }}>admin</option>
+            </select>
+            <button class="btn btn-sm" type="submit">改角色</button>
+          </form>
+          <form method="post" action="/admin/users/active" class="inline-form"
+                onsubmit="return confirm('确认{{ '禁用' if u.is_active else '启用' }}用户 {{ u.username }}?')">
+            <input type="hidden" name="user_id" value="{{ u.id }}">
+            <input type="hidden" name="active" value="{{ '0' if u.is_active else '1' }}">
+            <button class="btn btn-sm {{ 'btn-danger' if u.is_active else '' }}" type="submit">{{ '禁用' if u.is_active else '启用' }}</button>
+          </form>
+          <form method="post" action="/admin/users/reset-password" class="inline-form">
+            <input type="hidden" name="user_id" value="{{ u.id }}">
+            <input class="input" name="new_password" type="password" minlength="6"
+                   placeholder="新密码(≥6位)" required aria-label="新密码"
+                   style="width:130px;padding:5px 8px">
+            <button class="btn btn-sm" type="submit">重置密码</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card" id="user-form">
+  <div class="card-head"><h2>新建用户</h2></div>
+  <form method="post" action="/admin/users/create" class="form">
+    <div class="form-grid-3">
+      <div class="form-row">
+        <label for="nu-username">用户名</label>
+        <input class="input" id="nu-username" name="username" required
+               minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}"
+               placeholder="3-20 位字母/数字/下划线">
+      </div>
+      <div class="form-row">
+        <label for="nu-display">显示名(可选)</label>
+        <input class="input" id="nu-display" name="display_name">
+      </div>
+      <div class="form-row">
+        <label for="nu-role">角色</label>
+        <select class="input" id="nu-role" name="role">
+          <option value="user">普通用户(user)</option>
+          <option value="admin">管理员(admin)</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row" style="max-width:320px">
+      <label for="nu-password">初始密码</label>
+      <input class="input" id="nu-password" name="password" type="password"
+             minlength="6" required placeholder="至少 6 位">
+    </div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">创建用户</button></div>
+  </form>
+</section>
+{% endblock %}
