@@ -27,8 +27,9 @@ from ..services import (account, base as admin_base, data as admin_data,
 from ..services.diagnosis import format_result, recent_records, save_diagnosis
 from ..vision.diagnosis import diagnose_plant
 
-from .deps import (clear_session_cookie, get_current_token, get_current_user,
-                   login_redirect, safe_next, set_session_cookie)
+from .deps import (admin_login_redirect, clear_session_cookie,
+                   get_current_token, get_current_user, login_redirect,
+                   safe_next, set_session_cookie)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 templates = Jinja2Templates(directory=os.path.join(BASE_DIR, "templates"))
@@ -74,17 +75,20 @@ def _render(request, name, status_code=200, **kw):
 
 
 def _page_user(request):
+    """用户端页面:未登录跳 /login;管理员账号严格隔离,302 回 /admin(CR-028)。"""
     user = get_current_user(request)
     if not user:
         return None, login_redirect(request)
+    if user.get("role") == "admin":
+        return None, RedirectResponse("/admin", status_code=302)
     return user, None
 
 
 def _page_admin(request):
-    """阶段二使用:页面需 admin;未登录跳转,普通用户 403。"""
-    user, resp = _page_user(request)
-    if resp:
-        return None, resp
+    """管理端页面:未登录跳 /admin/login,普通用户 403。"""
+    user = get_current_user(request)
+    if not user:
+        return None, admin_login_redirect(request)
     if user.get("role") != "admin":
         return None, _render(request, "403.html", status_code=403, user=user,
                              title="无权限")
@@ -95,11 +99,15 @@ def _api_user(request):
     user = get_current_user(request)
     if not user:
         raise HTTPException(status_code=401, detail="请先登录")
+    if user.get("role") != "user":
+        raise HTTPException(status_code=403, detail="管理员账号请使用管理端")
     return user
 
 
 def _api_admin(request):
-    user = _api_user(request)
+    user = get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="请先登录")
     if user.get("role") != "admin":
         raise HTTPException(status_code=403, detail="需要管理员权限")
     return user
@@ -202,7 +210,7 @@ async def register_submit(request: Request, username: str = Form(""),
     return set_session_cookie(resp, token)
 
 
-# ---------- 登录 / 登出 ----------
+# ---------- 登录 / 登出(用户端 /login,管理端 /admin/login,CR-028) ----------
 
 @app.get("/login")
 def login_page(request: Request, next: str = "/"):
@@ -216,23 +224,50 @@ def login_page(request: Request, next: str = "/"):
 @app.post("/login")
 async def login_submit(request: Request, username: str = Form(""),
                        password: str = Form(""), next: str = Form("/")):
-    token = auth_service.login(username.strip(), password)
+    token, err = auth_service.login_role(username.strip(), password, "user")
     if not token:
+        msg = "用户名或密码错误" if err == "invalid" else "管理员账号请从管理端入口登录"
         return _render(request, "login.html", status_code=400,
-                       next=safe_next(next), error="用户名或密码错误", username=username,
+                       next=safe_next(next), error=msg, username=username,
                        title="登录")
-    user = auth_service.get_user_by_token(token)
     target = safe_next(next)
-    if target == "/":
-        target = _landing(user)
+    if target.startswith("/admin") or target in ("/login", "/register", "/setup"):
+        target = "/"
+    resp = RedirectResponse(target, status_code=302)
+    return set_session_cookie(resp, token)
+
+
+@app.get("/admin/login")
+def admin_login_page(request: Request, next: str = "/admin"):
+    user = get_current_user(request)
+    if user:
+        return RedirectResponse(_landing(user), status_code=302)
+    return _render(request, "admin_login.html", next=safe_next(next, "/admin"),
+                   error=None, title="管理端登录")
+
+
+@app.post("/admin/login")
+async def admin_login_submit(request: Request, username: str = Form(""),
+                             password: str = Form(""), next: str = Form("/admin")):
+    token, err = auth_service.login_role(username.strip(), password, "admin")
+    if not token:
+        msg = "用户名或密码错误" if err == "invalid" else "普通用户账号请从用户端入口登录"
+        return _render(request, "admin_login.html", status_code=400,
+                       next=safe_next(next, "/admin"), error=msg,
+                       username=username, title="管理端登录")
+    target = safe_next(next, "/admin")
+    if not (target == "/admin" or target.startswith("/admin/")):
+        target = "/admin"
     resp = RedirectResponse(target, status_code=302)
     return set_session_cookie(resp, token)
 
 
 @app.get("/logout")
 def logout_get(request: Request):
+    user = get_current_user(request)
+    target = "/admin/login" if user and user.get("role") == "admin" else "/login"
     auth_service.logout(get_current_token(request))
-    resp = RedirectResponse("/login", status_code=302)
+    resp = RedirectResponse(target, status_code=302)
     return clear_session_cookie(resp)
 
 
@@ -243,18 +278,22 @@ class LoginIn(BaseModel):
 
 @app.post("/api/login")
 def api_login(data: LoginIn):
-    token = auth_service.login(data.username.strip(), data.password)
+    token, err = auth_service.login_role(data.username.strip(), data.password, "user")
     if not token:
-        return JSONResponse({"ok": False, "error": "用户名或密码错误"}, status_code=401)
+        msg = "用户名或密码错误" if err == "invalid" else "管理员账号请从管理端入口登录"
+        return JSONResponse({"ok": False, "error": msg},
+                            status_code=401 if err == "invalid" else 403)
     user = auth_service.get_user_by_token(token)
-    resp = JSONResponse({"ok": True, "user": user, "landing": _landing(user)})
+    resp = JSONResponse({"ok": True, "user": user, "landing": "/"})
     return set_session_cookie(resp, token)
 
 
 @app.post("/api/logout")
 def api_logout(request: Request):
+    user = get_current_user(request)
+    target = "/admin/login" if user and user.get("role") == "admin" else "/login"
     auth_service.logout(get_current_token(request))
-    resp = JSONResponse({"ok": True})
+    resp = JSONResponse({"ok": True, "redirect": target})
     return clear_session_cookie(resp)
 
 

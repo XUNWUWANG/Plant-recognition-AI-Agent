@@ -129,6 +129,27 @@ def login(username, password, db_path=None):
     return token
 
 
+def login_role(username, password, role, db_path=None):
+    """按端登录(CR-028):role 为 user/admin。
+
+    返回 (token, error):成功 (token, None);失败 (None, "invalid") 表示用户名/密码错误,
+    (None, "role_mismatch") 表示账号存在但角色不属于该登录入口。角色不符不写会话。
+    """
+    username = (username or "").strip()
+    row = query_one("SELECT * FROM user WHERE username=?", (username,), path=db_path)
+    if not row or not row.get("is_active"):
+        return None, "invalid"
+    if not security.verify_password(password, row["password_hash"]):
+        return None, "invalid"
+    if row["role"] != role:
+        return None, "role_mismatch"
+    execute("UPDATE user SET last_login_at=? WHERE id=?", (_now(), row["id"]),
+            path=db_path)
+    token = secrets.token_urlsafe(24)
+    _SESSIONS[token] = row["id"]
+    return token, None
+
+
 def logout(token):
     _SESSIONS.pop(token, None)
 

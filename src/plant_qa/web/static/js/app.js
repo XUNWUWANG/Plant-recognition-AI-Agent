@@ -107,8 +107,8 @@
     const logoutBtn = document.getElementById('logout-btn');
     if (logoutBtn) {
       logoutBtn.addEventListener('click', async function () {
-        await window.App.fetchJSON('/api/logout', { method: 'POST' });
-        window.location.href = '/login';
+        const data = await window.App.fetchJSON('/api/logout', { method: 'POST' });
+        window.location.href = (data && data.redirect) || '/login';
       });
     }
 

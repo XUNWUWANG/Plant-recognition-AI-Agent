@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}管理端登录 · 植物识别与养护助手{% endblock %}
+{% block body_class %}auth-page{% endblock %}
+{% block body %}
+<main class="login-wrap">
+  <section class="login-card card">
+    <div class="login-head">
+      <div class="brand-mark big">🌿</div>
+      <h1>管理端登录</h1>
+      <p class="muted">仅管理员账号可从此处登录,进入基础数据、知识库、评测与用户管理后台</p>
+    </div>
+    {% if error %}
+    <div class="alert alert-error" role="alert">{{ error }}</div>
+    {% endif %}
+    <form method="post" action="/admin/login" class="form" autocomplete="on">
+      <input type="hidden" name="next" value="{{ next|default('/admin') }}">
+      <div class="form-row">
+        <label for="username">管理员用户名</label>
+        <input class="input" id="username" name="username" type="text"
+               value="{{ username|default('') }}" required autofocus>
+      </div>
+      <div class="form-row">
+        <label for="password">密码</label>
+        <input class="input" id="password" name="password" type="password" required>
+      </div>
+      <button class="btn btn-primary btn-block" type="submit">登录管理端</button>
+    </form>
+    <p class="login-hint muted"><a href="/login">← 用户端登录</a></p>
+  </section>
+</main>
+{% endblock %}

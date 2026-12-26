@@ -191,6 +191,26 @@ class TestAuth(unittest.TestCase):
         with self.assertRaises(ValueError):
             auth.set_role(alice["id"], "root", operator_id=admin2, db_path=self.db)
 
+    def test_login_role_separation(self):
+        token, err = auth.login_role("admin", "admin-pw-123", "user", db_path=self.db)
+        self.assertIsNone(token)
+        self.assertEqual(err, "role_mismatch")
+        token, err = auth.login_role("admin", "wrong", "user", db_path=self.db)
+        self.assertIsNone(token)
+        self.assertEqual(err, "invalid")
+        token, err = auth.login_role("admin", "admin-pw-123", "admin", db_path=self.db)
+        self.assertTrue(token)
+        self.assertIsNone(err)
+        self.assertEqual(auth.require_admin(token, db_path=self.db)["username"], "admin")
+
+        auth.create_user("u1", "secret1", db_path=self.db)
+        token, err = auth.login_role("u1", "secret1", "user", db_path=self.db)
+        self.assertTrue(token)
+        self.assertIsNone(err)
+        token, err = auth.login_role("u1", "secret1", "admin", db_path=self.db)
+        self.assertIsNone(token)
+        self.assertEqual(err, "role_mismatch")
+
     def test_ui_requires_login_and_records_history(self):
         from plant_qa.services import account as plant_ui
 

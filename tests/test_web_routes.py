@@ -34,9 +34,10 @@ def tearDownModule():
     shutil.rmtree(_TMP, ignore_errors=True)
 
 
-def _login(username, password, next_url="/"):
+def _login(username, password, next_url="/", portal="user"):
     client = TestClient(app)
-    resp = client.post("/login",
+    path = "/admin/login" if portal == "admin" else "/login"
+    resp = client.post(path,
                        data={"username": username, "password": password,
                              "next": next_url},
                        follow_redirects=False)
@@ -153,7 +154,7 @@ def _row(sql, params=()):
 
 class TestWebAdminRoutes(unittest.TestCase):
     def _admin(self):
-        client, resp = _login("admin", "adminpw", "/")
+        client, resp = _login("admin", "adminpw", "/", portal="admin")
         self.assertEqual(resp.status_code, 302)
         self.assertEqual(resp.headers["location"], "/admin")
         return client
@@ -171,7 +172,7 @@ class TestWebAdminRoutes(unittest.TestCase):
         for path in ADMIN_PAGES:
             r = anon.get(path, follow_redirects=False)
             self.assertEqual(r.status_code, 302, path)
-            self.assertIn("/login?next=", r.headers["location"])
+            self.assertIn("/admin/login?next=", r.headers["location"])
 
     def test_admin_plants_crud_routes(self):
         admin = self._admin()
@@ -365,6 +366,70 @@ class TestWebSetupAndRegister(unittest.TestCase):
         self.assertEqual(r.headers["location"], "/login")
         self.assertIsNone(query_one("SELECT id FROM user WHERE username='boss2'", path=db))
 
+    def test_portal_login_separation(self):
+        anon = TestClient(app)
+        self.assertIn("/admin/login", anon.get("/login").text)
+        r = anon.get("/admin/login")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("管理端登录", r.text)
+        self.assertIn('href="/login"', r.text)
+
+        # 跨端登录给出明确提示
+        r = anon.post("/login", data={"username": "admin", "password": "adminpw",
+                                      "next": "/"}, follow_redirects=False)
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("管理员账号请从管理端入口登录", r.text)
+        r = anon.post("/admin/login", data={"username": "alice", "password": "alicepw",
+                                            "next": "/admin"},
+                      follow_redirects=False)
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("普通用户账号请从用户端入口登录", r.text)
+        r = anon.post("/login", data={"username": "admin", "password": "wrong",
+                                      "next": "/"}, follow_redirects=False)
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("用户名或密码错误", r.text)
+
+        # 管理端登录:next 只接受 /admin 或 /admin/*
+        ac, resp = _login("admin", "adminpw", "/qa", portal="admin")
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(resp.headers["location"], "/admin")
+        ac2, resp = _login("admin", "adminpw", "/admin/users", portal="admin")
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(resp.headers["location"], "/admin/users")
+
+        # 管理员严格隔离:用户端页面 302 /admin,用户端 API 403
+        for path in ("/", "/qa", "/diagnosis", "/history", "/messages", "/account"):
+            r = ac.get(path, follow_redirects=False)
+            self.assertEqual(r.status_code, 302, path)
+            self.assertEqual(r.headers["location"], "/admin", path)
+        r = ac.get("/api/history")
+        self.assertEqual(r.status_code, 403)
+        self.assertFalse(r.json()["ok"])
+        for path in ("/login", "/admin/login"):
+            r = ac.get(path, follow_redirects=False)
+            self.assertEqual(r.status_code, 302)
+            self.assertEqual(r.headers["location"], "/admin")
+
+        # 用户端登录:next 指向 /admin 时回首页;已登录访问两端登录页都回首页
+        uc, resp = _login("alice", "alicepw", "/admin")
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(resp.headers["location"], "/")
+        for path in ("/admin/login", "/login"):
+            r = uc.get(path, follow_redirects=False)
+            self.assertEqual(r.status_code, 302)
+            self.assertEqual(r.headers["location"], "/")
+
+        # 退出按端跳回各自登录页
+        out = ac.post("/api/logout")
+        self.assertTrue(out.json()["ok"])
+        self.assertEqual(out.json().get("redirect"), "/admin/login")
+        out = uc.post("/api/logout")
+        self.assertEqual(out.json().get("redirect"), "/login")
+        ac3, _ = _login("admin", "adminpw", portal="admin")
+        r = ac3.get("/logout", follow_redirects=False)
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(r.headers["location"], "/admin/login")
+
     def test_register_flow(self):
         client = TestClient(app)
         self.assertIn("/register", client.get("/login").text)
@@ -403,8 +468,8 @@ class TestWebSetupAndRegister(unittest.TestCase):
             follow_redirects=False)
         self.assertEqual(r.status_code, 400)
         self.assertIn("用户名已存在", r.text)
-        # 已登录访问 /login /register 跳回首页
-        for path in ("/login", "/register"):
+        # 已登录访问 /login /register /admin/login 跳回首页
+        for path in ("/login", "/register", "/admin/login"):
             r = client.get(path, follow_redirects=False)
             self.assertEqual(r.status_code, 302, path)
             self.assertEqual(r.headers["location"], "/", path)
@@ -413,7 +478,7 @@ class TestWebSetupAndRegister(unittest.TestCase):
         db, query_one = self._fresh_db(admin_password="adminpw")
         target_id = auth.create_user("target", "targetpw", role="user",
                                      display_name="目标用户", db_path=db)
-        admin, resp = _login("admin", "adminpw")
+        admin, resp = _login("admin", "adminpw", portal="admin")
         self.assertEqual(resp.status_code, 302)
         r = admin.get("/admin/users")
         self.assertEqual(r.status_code, 200)

@@ -41,8 +41,18 @@ def safe_next(next_url, default="/"):
     return default
 
 
-def login_redirect(request):
+def _redirect_to_login(request, prefix):
     nxt = request.url.path
     if request.url.query:
         nxt += "?" + request.url.query
-    return RedirectResponse(f"/login?next={quote(nxt, safe='/?=&')}", status_code=302)
+    return RedirectResponse(f"{prefix}?next={quote(nxt, safe='/?=&')}", status_code=302)
+
+
+def login_redirect(request):
+    """用户端未登录:跳 /login?next=...(CR-028)。"""
+    return _redirect_to_login(request, "/login")
+
+
+def admin_login_redirect(request):
+    """管理端未登录:跳 /admin/login?next=...(CR-028)。"""
+    return _redirect_to_login(request, "/admin/login")
