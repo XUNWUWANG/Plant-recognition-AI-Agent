@@ -1,4 +1,4 @@
-"""全局配置:API key、模型、CV 路径。所有路径都以本文件所在目录为准。
+"""全局配置:API key、模型、CV 路径。所有路径都以 BASE_DIR(项目根)为准。
 
 检索子系统自己的配置见 retrieval/settings.py。
 """
