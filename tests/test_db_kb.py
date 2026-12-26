@@ -52,7 +52,8 @@ class TestDbKb(unittest.TestCase):
         with open(self.chunks, encoding="utf-8") as f:
             data = json.load(f)
         self.assertEqual(len(data["chunks"]), 140)
-        self.assertEqual(data["kb_hash"], rag._kb_hash())
+        self.assertEqual(data["source"], "db")
+        self.assertEqual(data["kb_hash"], exp_mod.content_hash(data["chunks"]))
         cid = {c["id"]: c for c in data["chunks"]}
         self.assertIn("绿萝#光照", cid)
         self.assertIn("黄金葛", cid["绿萝#特征"]["aliases"])

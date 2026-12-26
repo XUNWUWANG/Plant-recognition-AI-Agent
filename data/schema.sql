@@ -23,13 +23,26 @@ CREATE TABLE IF NOT EXISTS plant_alias (
   UNIQUE(plant_id, alias)
 );
 
+CREATE TABLE IF NOT EXISTS knowledge_doc (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  filename TEXT NOT NULL,
+  title TEXT,
+  status TEXT NOT NULL DEFAULT 'enabled',
+  chunk_count INTEGER NOT NULL DEFAULT 0,
+  imported_by INTEGER REFERENCES user(id),
+  created_at TEXT,
+  updated_at TEXT
+);
+
 CREATE TABLE IF NOT EXISTS knowledge_chunk (
   chunk_id TEXT PRIMARY KEY,
   plant_id INTEGER NOT NULL REFERENCES plant(id) ON DELETE CASCADE,
   section TEXT NOT NULL,
   text TEXT NOT NULL,
   source TEXT,
-  updated_at TEXT
+  updated_at TEXT,
+  doc_id INTEGER REFERENCES knowledge_doc(id),
+  is_enabled INTEGER NOT NULL DEFAULT 1
 );
 
 CREATE INDEX IF NOT EXISTS idx_knowledge_chunk_plant ON knowledge_chunk(plant_id);

@@ -30,6 +30,18 @@ def _is_latin(alias):
     return bool(_LATIN_RE.match(alias))
 
 
+def _ensure_kb_columns(conn):
+    """旧库兼容:补齐 CR-022 新增的 knowledge_chunk.doc_id / is_enabled。"""
+    cols = [r[1] for r in conn.execute("PRAGMA table_info(knowledge_chunk)")]
+    if "doc_id" not in cols:
+        conn.execute("ALTER TABLE knowledge_chunk ADD COLUMN doc_id INTEGER "
+                     "REFERENCES knowledge_doc(id)")
+    if "is_enabled" not in cols:
+        conn.execute("ALTER TABLE knowledge_chunk ADD COLUMN is_enabled "
+                     "INTEGER NOT NULL DEFAULT 1")
+    conn.commit()
+
+
 def init_db(db_path=None, force=False, schema_path=SCHEMA_PATH, verbose=True,
             admin_password=None):
     """建表并导入知识库;返回统计字典。可用 --force 重新从文本导入。"""
@@ -39,6 +51,7 @@ def init_db(db_path=None, force=False, schema_path=SCHEMA_PATH, verbose=True,
     conn.execute("PRAGMA foreign_keys = ON")
     with open(schema_path, encoding="utf-8") as f:
         conn.executescript(f.read())
+    _ensure_kb_columns(conn)
     cur = conn.cursor()
 
     existing = cur.execute("SELECT COUNT(*) FROM knowledge_chunk").fetchone()[0]

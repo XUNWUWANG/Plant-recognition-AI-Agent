@@ -12,6 +12,7 @@ import re
 import sys
 import time
 
+from . import kb_parse
 from . import settings as st
 
 _chunks = None
@@ -43,75 +44,16 @@ def _kb_hash():
 
 
 def _parse_aliases(section, text):
-    aliases = []
-    for line in text.splitlines():
-        m = _ALIAS_LINE.match(line.strip())
-        if m:
-            raw = m.group(1).split("。", 1)[0]   # 别名行只取第一个句号前
-            for part in _ALIAS_SPLIT.split(raw):
-                part = part.strip(_PUNCT_TRIM)
-                if part and part not in aliases:
-                    aliases.append(part)
-        elif section == "别名":
-            for part in _ALIAS_SPLIT.split(line):
-                part = part.strip(_PUNCT_TRIM)
-                if part and part not in aliases:
-                    aliases.append(part)
-    return aliases
+    return kb_parse.parse_aliases(section, text)
 
 
 def _parse_kb():
-    """按 ## 植物 / ### 小节切块;同名植物保留第一条。"""
-    chunks, seen_plants, seen_ids = [], set(), set()
-    for fn in sorted(os.listdir(st.KB_DIR)):
-        if not fn.endswith(".txt"):
-            continue
-        with open(os.path.join(st.KB_DIR, fn), encoding="utf-8") as f:
-            content = f.read()
-        for plant, body in _split(content, r"^##\s+(.+)$"):
-            plant = plant.strip()
-            if plant in seen_plants:
-                continue
-            seen_plants.add(plant)
-            sections = _split(body, r"^###\s+(.+)$")
-            if sections:
-                parts = sections
-            else:
-                parts = [("正文", body)]
-            for section, text in parts:
-                text = text.strip()
-                if len(text) < st.CHUNK_MIN_LEN:
-                    continue
-                section = section.strip() or "正文"
-                cid = f"{plant}#{section}"
-                n = 2
-                while cid in seen_ids:
-                    cid = f"{plant}#{section}#{n}"
-                    n += 1
-                seen_ids.add(cid)
-                chunks.append({
-                    "id": cid,
-                    "plant": plant,
-                    "section": section,
-                    "text": text,
-                    "source": fn,
-                    "aliases": _parse_aliases(section, text),
-                })
-    return chunks
+    """按 ## 植物 / ### 小节切块;同名植物保留第一条(委托 kb_parse,行为不变)。"""
+    return kb_parse.parse_kb_dir(st.KB_DIR, st.CHUNK_MIN_LEN)
 
 
 def _split(text, pattern):
-    """按标题正则切分,返回 [(标题, 正文)];无标题返回空列表。"""
-    parts = re.split(pattern, text, flags=re.M)
-    out = []
-    i = 1
-    while i < len(parts) - 1:
-        title = parts[i].strip()
-        body = parts[i + 1]
-        if title:
-            out.append((title, body))
-        i += 2
-    return out
+    return kb_parse.split_sections(text, pattern)
 
 
 def _load_chunks(force=False):
@@ -123,7 +65,8 @@ def _load_chunks(force=False):
         try:
             with open(st.CHUNKS_CACHE, encoding="utf-8") as f:
                 data = json.load(f)
-            if data.get("kb_hash") == kb_hash and data.get("chunks"):
+            if (data.get("source") == "db" or data.get("kb_hash") == kb_hash) \
+                    and data.get("chunks"):
                 _chunks = data["chunks"]
                 _chunk_by_id = {c["id"]: c for c in _chunks}
                 return
@@ -193,6 +136,28 @@ def get_chunks():
     """供评测与统计复用。"""
     _load_chunks()
     return _chunks
+
+
+def reload(rebuild=False):
+    """清空内存索引(CR-022)。
+
+    rebuild=True 时重新读取 chunks.json 并重建 BM25;向量索引失效后按
+    新 chunks 的 hash 在下次检索时惰性重建。
+    """
+    global _chunks, _chunk_by_id, _bm25, _dense
+    global _names, _primary_names, _alias_map, _name_list
+    _chunks = None
+    _chunk_by_id = {}
+    _bm25 = None
+    _dense = None
+    _names = None
+    _primary_names = None
+    _alias_map = {}
+    _name_list = []
+    if rebuild:
+        _load_chunks(force=False)
+        _ensure_bm25()
+    return True
 
 
 def _fmt(results):
