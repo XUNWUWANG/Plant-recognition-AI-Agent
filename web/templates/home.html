@@ -1,0 +1,51 @@
+{% extends "layouts/user.html" %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>欢迎回来,{{ user.display_name or user.username }}</h1>
+    <p class="muted">上传植物照片识别品种,输入问题获取养护建议,或上传病叶照片做辅助诊断。</p>
+  </div>
+</section>
+
+<section class="grid grid-4 quick-links">
+  <a class="card quick-card" href="/qa">
+    <div class="quick-icon">🔍</div>
+    <h2>识别 / 问答</h2>
+    <p class="muted">照片识别 + 养护问答</p>
+  </a>
+  <a class="card quick-card" href="/diagnosis">
+    <div class="quick-icon">🩺</div>
+    <h2>病虫害诊断</h2>
+    <p class="muted">病叶照片辅助诊断</p>
+  </a>
+  <a class="card quick-card" href="/history">
+    <div class="quick-icon">🗂️</div>
+    <h2>历史记录</h2>
+    <p class="muted">查看提问与反馈</p>
+  </a>
+  <a class="card quick-card" href="/messages">
+    <div class="quick-icon">📢</div>
+    <h2>消息与公告</h2>
+    <p class="muted">未读 {{ unread }} 条</p>
+  </a>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <h2>最新公告</h2>
+  </div>
+  {% if announcements %}
+  <ul class="announce-list">
+    {% for a in announcements %}
+    <li>
+      <div class="announce-title">{{ a.title }}</div>
+      <div class="announce-body">{{ a.body }}</div>
+      <div class="muted small">{{ a.created_at }}</div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="empty">暂无公告</div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,67 @@
+{% extends "layouts/user.html" %}
+{% block head %}<script src="/static/js/qa.js" defer></script>{% endblock %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>植物识别 / 养护问答</h1>
+    <p class="muted">上传照片可识别植物;也可以只输入养护问题,或“照片 + 追问”。</p>
+  </div>
+</section>
+
+<div class="two-col">
+  <section class="card">
+    <form id="qa-form" class="form" enctype="multipart/form-data">
+      <div class="form-row">
+        <label for="qa-image">植物照片(可不传)</label>
+        <input class="input" id="qa-image" name="image" type="file" accept="image/*">
+        <div id="qa-image-name" class="muted small"></div>
+      </div>
+      <div class="form-row">
+        <label for="qa-question">想问什么?</label>
+        <textarea class="input" id="qa-question" name="question" rows="3"
+                  placeholder="例如:叶子发黄怎么办?多久浇一次水?"></textarea>
+      </div>
+      <div class="form-row">
+        <label>识别方式</label>
+        <div class="radio-group">
+          <label class="radio"><input type="radio" name="route" value="api" checked> 大模型识别</label>
+          <label class="radio"><input type="radio" name="route" value="local"> 本地模型识别(离线,零 API)</label>
+        </div>
+        <div class="muted small">大模型:联网识别 + 生成建议;本地模型:识别与建议全程离线。</div>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit" id="qa-submit">开始识别 / 提问</button>
+        <button class="btn" type="reset" id="qa-clear">清空</button>
+        <span class="spinner" id="qa-spinner" hidden></span>
+      </div>
+    </form>
+  </section>
+
+  <section class="card result-card">
+    <div class="card-head">
+      <h2>结果</h2>
+      <button class="btn btn-sm" id="qa-copy" type="button">复制结果</button>
+    </div>
+    <div id="qa-result" class="markdown-box"><div class="empty">结果将显示在这里</div></div>
+    <div id="qa-feedback" class="feedback-box" hidden>
+      <div class="divider"></div>
+      <div class="form-row">
+        <label for="qa-rating">对本次回答评分</label>
+        <select class="input" id="qa-rating">
+          <option value="5">5 分 · 很好</option>
+          <option value="4">4 分 · 较好</option>
+          <option value="3">3 分 · 一般</option>
+          <option value="2">2 分 · 较差</option>
+          <option value="1">1 分 · 很差</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label for="qa-comment">反馈意见(可不填)</label>
+        <textarea class="input" id="qa-comment" rows="2"></textarea>
+      </div>
+      <button class="btn btn-sm btn-primary" id="qa-feedback-submit" type="button">提交反馈</button>
+      <span id="qa-feedback-msg" class="muted small"></span>
+    </div>
+  </section>
+</div>
+{% endblock %}

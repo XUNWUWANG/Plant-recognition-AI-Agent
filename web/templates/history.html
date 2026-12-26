@@ -1,0 +1,39 @@
+{% extends "layouts/user.html" %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>历史记录</h1>
+    <p class="muted">{% if user.role == 'admin' %}管理员可见全部用户的问答记录{% else %}仅显示本人的问答记录{% endif %}。</p>
+  </div>
+  <button class="btn btn-sm" onclick="location.reload()" type="button">刷新</button>
+</section>
+
+<section class="card">
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+      <tr>
+        <th>ID</th><th>用户</th><th>问题</th><th>识别植物</th><th>路线</th>
+        <th>时间</th><th>评分</th><th>反馈</th>
+      </tr>
+      </thead>
+      <tbody>
+      {% for r in rows %}
+      <tr>
+        <td>{{ r.id }}</td>
+        <td>{{ r.username or '' }}</td>
+        <td>{{ r.question or '' }}</td>
+        <td>{{ r.recognized_plant or '' }}</td>
+        <td>{{ r.route or '' }}</td>
+        <td>{{ r.created_at or '' }}</td>
+        <td>{{ r.rating if r.rating is not none else '' }}</td>
+        <td>{{ r.comment or '' }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="8" class="empty">暂无记录</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

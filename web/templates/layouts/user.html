@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block body %}
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/"><span class="brand-mark">🌿</span>植物养护助手</a>
+    <nav class="nav" aria-label="主导航">
+      <a href="/" class="{{ 'active' if active == 'home' else '' }}">首页</a>
+      <a href="/qa" class="{{ 'active' if active == 'qa' else '' }}">识别问答</a>
+      <a href="/diagnosis" class="{{ 'active' if active == 'diagnosis' else '' }}">病虫害诊断</a>
+      <a href="/history" class="{{ 'active' if active == 'history' else '' }}">历史记录</a>
+      <a href="/messages" class="{{ 'active' if active == 'messages' else '' }}">消息与公告{% if unread %}<span class="badge badge-primary">{{ unread }}</span>{% endif %}</a>
+      {% if user and user.role == 'admin' %}
+      <a href="/admin" class="nav-admin">管理端</a>
+      {% endif %}
+    </nav>
+    <div class="user-menu">
+      <a href="/account" class="user-name" title="账号设置">{{ user.display_name or user.username }}</a>
+      <button class="btn btn-sm" id="logout-btn" type="button">退出</button>
+    </div>
+  </div>
+</header>
+<main class="container">
+  {% block content %}{% endblock %}
+</main>
+{% endblock %}

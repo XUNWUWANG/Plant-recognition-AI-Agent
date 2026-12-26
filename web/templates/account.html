@@ -1,0 +1,40 @@
+{% extends "layouts/user.html" %}
+{% block head %}<script src="/static/js/app.js" defer></script>{% endblock %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>账号设置</h1>
+    <p class="muted">查看当前登录信息并修改密码。</p>
+  </div>
+</section>
+
+<div class="two-col">
+  <section class="card">
+    <div class="card-head"><h2>当前用户</h2></div>
+    <dl class="kv">
+      <dt>用户名</dt><dd>{{ user.username }}</dd>
+      <dt>显示名</dt><dd>{{ user.display_name or '-' }}</dd>
+      <dt>角色</dt><dd><span class="badge badge-primary">{{ user.role }}</span></dd>
+      <dt>最近登录</dt><dd>{{ user.last_login_at or '-' }}</dd>
+    </dl>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>修改密码</h2></div>
+    <form id="password-form" class="form">
+      <div class="form-row">
+        <label for="old-password">原密码</label>
+        <input class="input" id="old-password" type="password" required>
+      </div>
+      <div class="form-row">
+        <label for="new-password">新密码</label>
+        <input class="input" id="new-password" type="password" required>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit" id="password-submit">修改密码</button>
+        <span id="password-msg" class="muted small"></span>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}

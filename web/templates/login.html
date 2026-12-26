@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}登录 · 植物识别与养护助手{% endblock %}
+{% block body_class %}auth-page{% endblock %}
+{% block body %}
+<main class="login-wrap">
+  <section class="login-card card">
+    <div class="login-head">
+      <div class="brand-mark big">🌿</div>
+      <h1>植物识别与养护助手</h1>
+      <p class="muted">登录后使用植物识别、养护问答、病虫害诊断与管理功能</p>
+    </div>
+    {% if error %}
+    <div class="alert alert-error" role="alert">{{ error }}</div>
+    {% endif %}
+    <form method="post" action="/login" class="form" autocomplete="on">
+      <input type="hidden" name="next" value="{{ next }}">
+      <div class="form-row">
+        <label for="username">用户名</label>
+        <input class="input" id="username" name="username" type="text"
+               value="{{ username|default('') }}" required autofocus>
+      </div>
+      <div class="form-row">
+        <label for="password">密码</label>
+        <input class="input" id="password" name="password" type="password" required>
+      </div>
+      <button class="btn btn-primary btn-block" type="submit">登录</button>
+    </form>
+    <p class="login-hint muted">首次启动请使用 <code>init_db.py</code> 打印的 <code>admin</code> 初始密码登录。</p>
+  </section>
+</main>
+{% endblock %}

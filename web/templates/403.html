@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}403 · 无权限{% endblock %}
+{% block body_class %}auth-page{% endblock %}
+{% block body %}
+<main class="login-wrap">
+  <section class="login-card card error-card">
+    <h1>403</h1>
+    <p class="muted">当前账号没有访问该页面的权限(需要管理员角色)。</p>
+    <p><a class="btn btn-primary" href="/">返回首页</a></p>
+  </section>
+</main>
+{% endblock %}

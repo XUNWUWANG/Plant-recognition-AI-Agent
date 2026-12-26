@@ -1,0 +1,52 @@
+{% extends "layouts/user.html" %}
+{% block head %}<script src="/static/js/diagnosis.js" defer></script>{% endblock %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>病虫害辅助诊断</h1>
+    <p class="muted">上传病叶或病株照片,可选填写植物名与症状描述;结果为辅助参考,不能替代专业诊断。</p>
+  </div>
+</section>
+
+<div class="two-col">
+  <section class="card">
+    <form id="diag-form" class="form" enctype="multipart/form-data">
+      <div class="form-row">
+        <label for="diag-image">病叶 / 病株照片</label>
+        <input class="input" id="diag-image" name="image" type="file" accept="image/*" required>
+      </div>
+      <div class="form-row">
+        <label for="diag-plant">植物名(可不填)</label>
+        <input class="input" id="diag-plant" name="plant_name" type="text" placeholder="例如:绿萝">
+      </div>
+      <div class="form-row">
+        <label for="diag-symptom">症状描述(可不填)</label>
+        <textarea class="input" id="diag-symptom" name="symptom_text" rows="3"
+                  placeholder="例如:叶面有褐色斑点,边缘发黄"></textarea>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit" id="diag-submit">开始辅助诊断</button>
+        <span class="spinner" id="diag-spinner" hidden></span>
+      </div>
+    </form>
+  </section>
+
+  <section class="card result-card">
+    <div class="card-head"><h2>诊断结果</h2></div>
+    <div id="diag-result" class="markdown-box"><div class="empty">结果将显示在这里</div></div>
+  </section>
+</div>
+
+<section class="card">
+  <div class="card-head">
+    <h2>我的最近诊断记录</h2>
+    <button class="btn btn-sm" id="diag-refresh" type="button">刷新</button>
+  </div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>ID</th><th>时间</th><th>植物</th><th>疑似</th><th>置信度</th><th>建议</th></tr></thead>
+      <tbody id="diag-records"><tr><td colspan="6" class="empty">暂无记录</td></tr></tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
