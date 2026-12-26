@@ -19,6 +19,7 @@ CHUNKS_CACHE = os.path.join(BASE_DIR, "models", "cache", "chunks.json")
 KB_DIR = os.path.join(BASE_DIR, "kb")
 EVAL_DIR = os.path.join(BASE_DIR, "data", "eval")
 EVAL_DB = os.path.join(BASE_DIR, "指标", "retrieval", "eval.db")
+DB_PATH = os.path.join(BASE_DIR, "data", "app.db")
 
 # 检索超参
 TOP_K = 5

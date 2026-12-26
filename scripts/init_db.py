@@ -1,0 +1,108 @@
+"""初始化应用数据库:建表并把 kb/*.txt 导入 plant / plant_alias / knowledge_chunk。
+
+用法(项目根目录):
+    python scripts/init_db.py            # 首次生成 data/app.db(已有数据则跳过)
+    python scripts/init_db.py --force    # 清空知识库三表后重新从文本导入
+    python scripts/init_db.py --db PATH  # 指定数据库文件
+"""
+
+import argparse
+import os
+import re
+import sqlite3
+import sys
+from datetime import datetime
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+from retrieval import rag, settings as st  # noqa: E402
+
+SCHEMA_PATH = os.path.join(ROOT, "data", "schema.sql")
+_LATIN_RE = re.compile(r"^[A-Za-z][A-Za-z .]*$")
+
+
+def _now():
+    return datetime.now().isoformat(timespec="seconds")
+
+
+def _is_latin(alias):
+    return bool(_LATIN_RE.match(alias))
+
+
+def init_db(db_path=None, force=False, schema_path=SCHEMA_PATH, verbose=True):
+    """建表并导入知识库;返回统计字典。可用 --force 重新从文本导入。"""
+    db_path = db_path or st.DB_PATH
+    os.makedirs(os.path.dirname(os.path.abspath(db_path)), exist_ok=True)
+    conn = sqlite3.connect(db_path)
+    conn.execute("PRAGMA foreign_keys = ON")
+    with open(schema_path, encoding="utf-8") as f:
+        conn.executescript(f.read())
+    cur = conn.cursor()
+
+    existing = cur.execute("SELECT COUNT(*) FROM knowledge_chunk").fetchone()[0]
+    if existing and not force:
+        stats = {
+            "plants": cur.execute("SELECT COUNT(*) FROM plant").fetchone()[0],
+            "aliases": cur.execute("SELECT COUNT(*) FROM plant_alias").fetchone()[0],
+            "chunks": existing,
+            "seeded": False,
+        }
+        conn.close()
+        if verbose:
+            print(f"数据库已存在知识库数据,跳过导入:{db_path}")
+            print(f"植物 {stats['plants']} / 别名 {stats['aliases']} / 片段 {stats['chunks']}")
+        return stats
+
+    chunks = rag._parse_kb()
+    with conn:
+        if force:
+            cur.execute("DELETE FROM knowledge_chunk")
+            cur.execute("DELETE FROM plant_alias")
+            cur.execute("DELETE FROM plant")
+        plant_ids = {}
+        now = _now()
+        for c in chunks:
+            name = c["plant"]
+            if name not in plant_ids:
+                latin = next((a for a in c.get("aliases", []) if _is_latin(a)), None)
+                cur.execute(
+                    "INSERT OR IGNORE INTO plant(name, latin_name, created_at, updated_at) "
+                    "VALUES (?,?,?,?)", (name, latin, now, now))
+                row = cur.execute("SELECT id FROM plant WHERE name=?", (name,)).fetchone()
+                plant_ids[name] = row[0]
+            pid = plant_ids[name]
+            for a in c.get("aliases", []):
+                cur.execute(
+                    "INSERT OR IGNORE INTO plant_alias(plant_id, alias, alias_type) "
+                    "VALUES (?,?,?)", (pid, a, "latin" if _is_latin(a) else "alias"))
+            cur.execute(
+                "INSERT OR REPLACE INTO knowledge_chunk"
+                "(chunk_id, plant_id, section, text, source, updated_at) "
+                "VALUES (?,?,?,?,?,?)",
+                (c["id"], pid, c["section"], c["text"], c.get("source"), now))
+
+    stats = {
+        "plants": cur.execute("SELECT COUNT(*) FROM plant").fetchone()[0],
+        "aliases": cur.execute("SELECT COUNT(*) FROM plant_alias").fetchone()[0],
+        "chunks": cur.execute("SELECT COUNT(*) FROM knowledge_chunk").fetchone()[0],
+        "seeded": True,
+    }
+    conn.close()
+    if verbose:
+        print(f"已初始化数据库:{db_path}")
+        print(f"植物 {stats['plants']} / 别名 {stats['aliases']} / 片段 {stats['chunks']}")
+    return stats
+
+
+def main():
+    sys.stdout.reconfigure(encoding="utf-8")
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--db", default=None)
+    ap.add_argument("--force", action="store_true")
+    args = ap.parse_args()
+    init_db(args.db, force=args.force)
+
+
+if __name__ == "__main__":
+    main()

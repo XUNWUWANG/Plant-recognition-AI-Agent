@@ -95,6 +95,10 @@ python -m retrieval.rag --stats
 
 # 单元测试
 python -m unittest discover -s tests
+
+# 应用数据库(CR-015):建表并导入知识库,再导出检索缓存
+python scripts/init_db.py
+python scripts/export_chunks.py
 ```
 
 ## 五、检索子系统
