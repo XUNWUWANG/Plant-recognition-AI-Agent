@@ -145,3 +145,40 @@ CREATE TABLE IF NOT EXISTS diagnosis_record (
 );
 
 CREATE INDEX IF NOT EXISTS idx_diagnosis_user ON diagnosis_record(user_id);
+
+-- 病虫害库与养护模板(CR-020)
+
+CREATE TABLE IF NOT EXISTS pest_disease (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  category TEXT NOT NULL,
+  symptoms TEXT,
+  cause TEXT,
+  treatment TEXT,
+  prevention TEXT,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT,
+  updated_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS pest_disease_plant (
+  pest_id INTEGER NOT NULL REFERENCES pest_disease(id) ON DELETE CASCADE,
+  plant_id INTEGER NOT NULL REFERENCES plant(id) ON DELETE CASCADE,
+  PRIMARY KEY (pest_id, plant_id)
+);
+
+CREATE TABLE IF NOT EXISTS care_template (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  plant_id INTEGER REFERENCES plant(id),
+  season TEXT,
+  growth_stage TEXT,
+  task_type TEXT NOT NULL,
+  title TEXT NOT NULL,
+  instruction TEXT,
+  interval_days INTEGER,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT,
+  updated_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_care_template_plant ON care_template(plant_id);
