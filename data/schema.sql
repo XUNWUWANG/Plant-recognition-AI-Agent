@@ -87,3 +87,42 @@ CREATE TABLE IF NOT EXISTS route_trace (
   coverage REAL,
   top1_cos REAL
 );
+
+-- 用户、问答记录与反馈(CR-016)
+
+CREATE TABLE IF NOT EXISTS user (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  username TEXT UNIQUE NOT NULL,
+  password_hash TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'user',
+  display_name TEXT,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT,
+  last_login_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS qa_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER REFERENCES user(id),
+  question TEXT,
+  image_path TEXT,
+  recognized_plant TEXT,
+  confidence REAL,
+  route TEXT,
+  answer_text TEXT,
+  evidence_ids TEXT,
+  latency_ms REAL,
+  created_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS feedback (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  qa_id INTEGER NOT NULL REFERENCES qa_history(id) ON DELETE CASCADE,
+  user_id INTEGER REFERENCES user(id),
+  rating INTEGER,
+  comment TEXT,
+  created_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_qa_history_user ON qa_history(user_id);
+CREATE INDEX IF NOT EXISTS idx_feedback_qa ON feedback(qa_id);

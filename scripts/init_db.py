@@ -30,7 +30,8 @@ def _is_latin(alias):
     return bool(_LATIN_RE.match(alias))
 
 
-def init_db(db_path=None, force=False, schema_path=SCHEMA_PATH, verbose=True):
+def init_db(db_path=None, force=False, schema_path=SCHEMA_PATH, verbose=True,
+            admin_password=None):
     """建表并导入知识库;返回统计字典。可用 --force 重新从文本导入。"""
     db_path = db_path or st.DB_PATH
     os.makedirs(os.path.dirname(os.path.abspath(db_path)), exist_ok=True)
@@ -52,6 +53,7 @@ def init_db(db_path=None, force=False, schema_path=SCHEMA_PATH, verbose=True):
         if verbose:
             print(f"数据库已存在知识库数据,跳过导入:{db_path}")
             print(f"植物 {stats['plants']} / 别名 {stats['aliases']} / 片段 {stats['chunks']}")
+        _ensure_admin(db_path, admin_password, verbose)
         return stats
 
     chunks = rag._parse_kb()
@@ -92,7 +94,14 @@ def init_db(db_path=None, force=False, schema_path=SCHEMA_PATH, verbose=True):
     if verbose:
         print(f"已初始化数据库:{db_path}")
         print(f"植物 {stats['plants']} / 别名 {stats['aliases']} / 片段 {stats['chunks']}")
+    _ensure_admin(db_path, admin_password, verbose)
     return stats
+
+
+def _ensure_admin(db_path, admin_password=None, verbose=True):
+    """首次初始化时创建默认管理员并打印初始密码(CR-016)。"""
+    from auth import service as auth_service
+    auth_service.ensure_admin(db_path, password=admin_password, verbose=verbose)
 
 
 def main():
@@ -100,8 +109,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--db", default=None)
     ap.add_argument("--force", action="store_true")
+    ap.add_argument("--admin-password", default=None,
+                    help="仅在首次创建 admin 时使用;不填则随机生成并打印")
     args = ap.parse_args()
-    init_db(args.db, force=args.force)
+    init_db(args.db, force=args.force, admin_password=args.admin_password)
 
 
 if __name__ == "__main__":

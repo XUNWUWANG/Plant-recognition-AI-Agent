@@ -2,7 +2,7 @@
 
 import config as cfg
 from llm import get_client
-from retrieval import rag
+from retrieval import rag, settings as st
 
 _ADVICE_SYSTEM = "你是植物养护助手,基于知识库资料输出建议,简洁口语化。"
 
@@ -31,14 +31,25 @@ _GENERIC_ADVICE_PROMPT_Q = (
 )
 
 
+def _retrieve(query, topk, plant_name):
+    """执行检索并整理为(片段文本列表, 是否命中, 片段 id 列表)。"""
+    dbg = rag.retrieve_debug(query, topk=topk, plant_hint=plant_name)
+    results = dbg.get("results", [])
+    hit = dbg.get("coverage", 0.0) >= st.COVERAGE_THRESHOLD or (
+        dbg.get("top1_cos") is not None
+        and dbg["top1_cos"] >= st.ANSWER_COS_THRESHOLD)
+    ctx = [f"## {r['plant']} · {r['section']}\n{r['text']}" for r in results]
+    return ctx, hit, [r["id"] for r in results]
+
+
 def plant_advice(plant_name=None, question=None, topk=2):
     """先检索知识库(RAG),再让大模型基于资料生成养护建议。
 
-    返回 {content: 建议文本, source: 'kb' | 'generic'}。
+    返回 {content: 建议文本, source: 'kb' | 'generic', evidence_ids: [...]}。
     """
     q = (question or "").strip()
     query = q or (plant_name or "")
-    ctx, hit = rag.retrieve_hit(query, topk=topk, plant_hint=plant_name)
+    ctx, hit, evidence_ids = _retrieve(query, topk, plant_name)
     label = plant_name or "未知植物"
     if hit and ctx:
         if q:
@@ -62,7 +73,8 @@ def plant_advice(plant_name=None, question=None, topk=2):
         ],
         temperature=0.4,
     )
-    return {"content": resp.choices[0].message.content, "source": source}
+    return {"content": resp.choices[0].message.content, "source": source,
+            "evidence_ids": evidence_ids}
 
 
 def plant_advice_offline(plant_name=None, question=None, topk=1):
@@ -73,10 +85,10 @@ def plant_advice_offline(plant_name=None, question=None, topk=1):
     """
     q = (question or "").strip()
     query = q or (plant_name or "")
-    ctx, hit = rag.retrieve_hit(query, topk=topk, plant_hint=plant_name)
+    ctx, hit, evidence_ids = _retrieve(query, topk, plant_name)
     if hit and ctx:
         body = ctx[0].split("\n", 1)[1] if "\n" in ctx[0] else ctx[0]
-        return {"content": body, "source": "kb"}
+        return {"content": body, "source": "kb", "evidence_ids": evidence_ids}
     label = plant_name or "这个问题"
     return {"content": f"知识库暂无「{label}」的详细资料。可切换“大模型识别”获取更完善的建议。",
-            "source": "generic"}
+            "source": "generic", "evidence_ids": evidence_ids}
