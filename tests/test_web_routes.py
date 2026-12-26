@@ -564,6 +564,30 @@ class TestWebSetupAndRegister(unittest.TestCase):
             "user_id": admin_id, "active": "0"}, follow_redirects=False)
         self.assertEqual(r.status_code, 403)
 
+        # 管理员修改本人密码:错误/不一致拦截;成功后当前会话保留、其他会话失效
+        other_admin, _ = _login("admin", "adminpw", portal="admin")
+        r = admin.post("/admin/password", data={
+            "old_password": "wrong", "new_password": "newpass1",
+            "new_password2": "newpass1"}, follow_redirects=False)
+        self.assertEqual(r.status_code, 303)
+        self.assertIn("err=", r.headers["location"])
+        r = admin.post("/admin/password", data={
+            "old_password": "adminpw", "new_password": "newpass1",
+            "new_password2": "newpass2"}, follow_redirects=False)
+        self.assertEqual(r.status_code, 303)
+        self.assertIn("err=", r.headers["location"])
+        r = admin.post("/admin/password", data={
+            "old_password": "adminpw", "new_password": "newpass1",
+            "new_password2": "newpass1"}, follow_redirects=False)
+        self.assertEqual(r.status_code, 303)
+        self.assertIn("msg=", r.headers["location"])
+        self.assertEqual(admin.get("/admin/users").status_code, 200)
+        self.assertEqual(other_admin.get("/admin/users", follow_redirects=False).status_code, 302)
+        _, resp = _login("admin", "adminpw", portal="admin")
+        self.assertEqual(resp.status_code, 400)
+        _, resp = _login("admin", "newpass1", portal="admin")
+        self.assertEqual(resp.status_code, 302)
+
 
 if __name__ == "__main__":
     unittest.main()

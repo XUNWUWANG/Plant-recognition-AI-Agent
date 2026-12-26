@@ -547,6 +547,24 @@ def admin_users_page(request: Request, msg: str = "", err: str = ""):
                    title="用户管理", users=users, msg=msg, err=err)
 
 
+@app.post("/admin/password")
+def admin_change_own_password(request: Request, old_password: str = Form(""),
+                              new_password: str = Form(""),
+                              new_password2: str = Form("")):
+    user, resp = _page_admin(request)
+    if resp:
+        return resp
+    if new_password != new_password2:
+        return _qredirect("/admin/users", err="两次输入的新密码不一致",
+                          anchor="my-password")
+    try:
+        auth_service.change_password(user["id"], old_password, new_password)
+        auth_service.logout_other_sessions(user["id"], get_current_token(request))
+    except Exception as e:  # noqa: BLE001
+        return _qredirect("/admin/users", err=str(e), anchor="my-password")
+    return _qredirect("/admin/users", msg="密码已修改", anchor="my-password")
+
+
 @app.post("/admin/users/create")
 def admin_users_create(request: Request, username: str = Form(""),
                        password: str = Form(""), role: str = Form("user"),
