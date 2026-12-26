@@ -220,3 +220,15 @@ CREATE TABLE IF NOT EXISTS announcement (
 );
 
 CREATE INDEX IF NOT EXISTS idx_message_user ON message(user_id);
+
+-- 数据字典(CR-024)
+
+CREATE TABLE IF NOT EXISTS dict_item (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  dict_type TEXT NOT NULL,
+  code TEXT NOT NULL,
+  label TEXT NOT NULL,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  UNIQUE(dict_type, code)
+);

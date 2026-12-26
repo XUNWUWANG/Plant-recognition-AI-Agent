@@ -30,6 +30,36 @@ def _is_latin(alias):
     return bool(_LATIN_RE.match(alias))
 
 
+DICT_PRESETS = [
+    # (dict_type, code, label, sort_order)
+    ("task_type", "watering", "浇水", 1),
+    ("task_type", "fertilizing", "施肥", 2),
+    ("task_type", "pruning", "修剪", 3),
+    ("task_type", "repotting", "换盆", 4),
+    ("task_type", "pest", "病虫害", 5),
+    ("task_type", "other", "其他", 6),
+    ("season", "spring", "春季", 1),
+    ("season", "summer", "夏季", 2),
+    ("season", "autumn", "秋季", 3),
+    ("season", "winter", "冬季", 4),
+    ("season", "all", "全年", 5),
+    ("growth_stage", "seedling", "幼苗", 1),
+    ("growth_stage", "growing", "生长期", 2),
+    ("growth_stage", "flowering", "开花期", 3),
+    ("growth_stage", "dormant", "休眠期", 4),
+    ("pest_category", "disease", "病害", 1),
+    ("pest_category", "pest", "虫害", 2),
+]
+
+
+def seed_dict(conn):
+    """预置数据字典项(CR-024);幂等。"""
+    conn.executemany(
+        "INSERT OR IGNORE INTO dict_item(dict_type, code, label, sort_order, enabled) "
+        "VALUES (?,?,?,?,1)", DICT_PRESETS)
+    conn.commit()
+
+
 def _ensure_kb_columns(conn):
     """旧库兼容:补齐 CR-022 新增的 knowledge_chunk.doc_id / is_enabled。"""
     cols = [r[1] for r in conn.execute("PRAGMA table_info(knowledge_chunk)")]
@@ -52,6 +82,7 @@ def init_db(db_path=None, force=False, schema_path=SCHEMA_PATH, verbose=True,
     with open(schema_path, encoding="utf-8") as f:
         conn.executescript(f.read())
     _ensure_kb_columns(conn)
+    seed_dict(conn)
     cur = conn.cursor()
 
     existing = cur.execute("SELECT COUNT(*) FROM knowledge_chunk").fetchone()[0]
