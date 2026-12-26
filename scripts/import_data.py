@@ -20,6 +20,11 @@ sys.path.insert(0, ROOT)
 
 from retrieval import settings as st  # noqa: E402
 
+
+def _default_db():
+    return os.environ.get("APP_DB_PATH") or st.DB_PATH
+
+
 WHATS = ["plants", "pests", "templates", "dict"]
 LATIN_RE = re.compile(r"^[A-Za-z][A-Za-z .]*$")
 CSV_HEADERS = {
@@ -286,7 +291,7 @@ def import_data(what, file_path, dry_run=False, db_path=None):
     """导入并返回 {added, updated, skipped};失败回滚;dry_run 不落库。"""
     if what not in WHATS:
         raise ValueError(f"--what 只能是 {WHATS}")
-    db_path = db_path or st.DB_PATH
+    db_path = db_path or _default_db()
     if not os.path.exists(db_path):
         raise FileNotFoundError(f"数据库不存在:{db_path};请先运行 python scripts/init_db.py")
     rows = read_rows(what, file_path)

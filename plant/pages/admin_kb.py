@@ -5,7 +5,7 @@ import os
 import gradio as gr
 
 from auth import service as auth
-from db.connection import query_all, query_one, transaction
+from db.connection import db_path as resolve_db_path, query_all, query_one, transaction
 from retrieval import rag, settings as st
 from scripts import export_chunks as export_mod
 from scripts import import_kb_doc as import_mod
@@ -48,7 +48,7 @@ def import_doc(token, file_path, title=None, db_path=None):
     with open(file_path, encoding="utf-8") as f:
         content = f.read()
     return import_mod.import_document(
-        db_path or st.DB_PATH, os.path.basename(file_path), content,
+        db_path or resolve_db_path(), os.path.basename(file_path), content,
         title=title, imported_by=user["id"])
 
 
@@ -83,7 +83,7 @@ def update_chunk(token, chunk_id, text=None, enabled=None, db_path=None):
 def rebuild_index(token, db_path=None, out_path=None):
     """DB → chunks.json → 重载检索索引;失败恢复旧 chunks.json 并抛错。"""
     _admin(token, db_path)
-    db = db_path or st.DB_PATH
+    db = db_path or resolve_db_path()
     out = out_path or st.CHUNKS_CACHE
     backup = None
     if os.path.exists(out):

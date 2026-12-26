@@ -1,0 +1,271 @@
+{% extends "layouts/admin.html" %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>基础数据</h1>
+    <p class="muted">植物主数据 / 病虫害库 / 养护模板。</p>
+  </div>
+  <nav class="admin-subnav">
+    <a href="#plants">植物主数据</a>
+    <a href="#pests">病虫害库</a>
+    <a href="#templates">养护模板</a>
+  </nav>
+</section>
+{% if msg %}<div class="alert alert-success">{{ msg }}</div>{% endif %}
+{% if err %}<div class="alert alert-error">{{ err }}</div>{% endif %}
+
+<section class="card" id="plants">
+  <div class="card-head"><h2>植物主数据</h2><span class="muted small">名称不可修改(会影响 chunk_id)</span></div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>ID</th><th>名称</th><th>学名</th><th>科</th><th>属</th><th>别名数</th><th>片段数</th><th>操作</th></tr></thead>
+      <tbody>
+      {% for p in plants %}
+      <tr>
+        <td>{{ p.id }}</td><td>{{ p.name }}</td><td>{{ p.latin_name or '' }}</td>
+        <td>{{ p.family or '' }}</td><td>{{ p.genus or '' }}</td>
+        <td>{{ p.alias_count }}</td><td>{{ p.chunk_count }}</td>
+        <td><a href="/admin/plants?plant_id={{ p.id }}#plant-form">编辑</a></td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div id="plant-form" class="section-title"><h3>编辑植物</h3></div>
+  <form method="post" action="/admin/plants/update" class="form">
+    <input type="hidden" name="plant_id" value="{{ sel_plant.id if sel_plant else '' }}">
+    <div class="form-grid">
+      <div class="form-row">
+        <label for="p-name">名称(不可修改)</label>
+        <input class="input" id="p-name" type="text" value="{{ sel_plant.name if sel_plant else '' }}" disabled>
+      </div>
+      <div class="form-row">
+        <label for="p-latin">学名</label>
+        <input class="input" id="p-latin" name="latin_name" value="{{ sel_plant.latin_name or '' if sel_plant else '' }}">
+      </div>
+      <div class="form-row">
+        <label for="p-family">科</label>
+        <input class="input" id="p-family" name="family" value="{{ sel_plant.family or '' if sel_plant else '' }}">
+      </div>
+      <div class="form-row">
+        <label for="p-genus">属</label>
+        <input class="input" id="p-genus" name="genus" value="{{ sel_plant.genus or '' if sel_plant else '' }}">
+      </div>
+      <div class="form-row">
+        <label for="p-image">图片路径</label>
+        <input class="input" id="p-image" name="image_path" value="{{ sel_plant.image_path or '' if sel_plant else '' }}">
+      </div>
+      <div class="form-row">
+        <label for="p-desc">描述</label>
+        <input class="input" id="p-desc" name="description" value="{{ sel_plant.description or '' if sel_plant else '' }}">
+      </div>
+    </div>
+    <div class="form-actions">
+      {% if sel_plant %}
+      <button class="btn btn-primary" type="submit">保存植物信息</button>
+      {% else %}
+      <span class="muted small">请先在上表点击“编辑”选择一个植物</span>
+      {% endif %}
+    </div>
+  </form>
+
+  {% if sel_plant %}
+  <div class="divider"></div>
+  <div class="grid grid-2">
+    <div>
+      <h3>别名({{ sel_plant.name }})</h3>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>ID</th><th>别名</th><th>类型</th><th>操作</th></tr></thead>
+          <tbody>
+          {% for a in aliases %}
+          <tr>
+            <td>{{ a.id }}</td><td>{{ a.alias }}</td><td>{{ a.alias_type }}</td>
+            <td>
+              <form method="post" action="/admin/plants/alias/delete" class="inline-form" onsubmit="return confirm('确认删除该别名?')">
+                <input type="hidden" name="plant_id" value="{{ sel_plant.id }}">
+                <input type="hidden" name="alias_id" value="{{ a.id }}">
+                <button class="btn btn-sm btn-danger" type="submit">删除</button>
+              </form>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" class="empty">暂无别名</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <form method="post" action="/admin/plants/alias/add" class="inline-form" style="margin-top:10px">
+        <input type="hidden" name="plant_id" value="{{ sel_plant.id }}">
+        <input class="input" name="alias" placeholder="新增别名" required style="max-width:200px">
+        <select class="input" name="alias_type" style="max-width:120px">
+          <option value="alias">alias</option>
+          <option value="latin">latin</option>
+        </select>
+        <button class="btn btn-sm btn-primary" type="submit">新增别名</button>
+      </form>
+    </div>
+    <div>
+      <h3>知识片段(只读)</h3>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>chunk_id</th><th>小节</th><th>正文</th></tr></thead>
+          <tbody>
+          {% for c in chunks %}
+          <tr><td class="mono">{{ c.chunk_id }}</td><td>{{ c.section }}</td><td>{{ c.text }}</td></tr>
+          {% else %}
+          <tr><td colspan="3" class="empty">暂无片段</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+</section>
+
+<section class="card" id="pests">
+  <div class="card-head"><h2>病虫害库</h2></div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>ID</th><th>名称</th><th>类别</th><th>症状</th><th>防治</th><th>关联植物</th><th>状态</th><th>操作</th></tr></thead>
+      <tbody>
+      {% for p in pests %}
+      <tr>
+        <td>{{ p.id }}</td><td>{{ p.name }}</td><td>{{ p.category }}</td>
+        <td>{{ p.symptoms or '' }}</td><td>{{ p.treatment or '' }}</td>
+        <td>{{ p.plant_names }}</td>
+        <td>{% if p.enabled %}<span class="badge badge-primary">启用</span>{% else %}<span class="badge">停用</span>{% endif %}</td>
+        <td><a href="/admin/plants?pest_id={{ p.id }}#pest-form">编辑</a></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="8" class="empty">暂无病虫害记录</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div id="pest-form" class="section-title"><h3>{{ '编辑病虫害 #' + sel_pest.id|string if sel_pest else '新增病虫害' }}</h3></div>
+  <form method="post" action="/admin/pests/save" class="form">
+    <input type="hidden" name="pest_id" value="{{ sel_pest.id if sel_pest else '' }}">
+    <div class="form-grid-3">
+      <div class="form-row">
+        <label for="pest-name">名称</label>
+        <input class="input" id="pest-name" name="name" value="{{ sel_pest.name if sel_pest else '' }}" required>
+      </div>
+      <div class="form-row">
+        <label for="pest-cat">类别</label>
+        <select class="input" id="pest-cat" name="category">
+          {% for c in categories %}
+          <option value="{{ c }}" {{ 'selected' if sel_pest and sel_pest.category == c else '' }}>{{ c }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-row">
+        <label for="pest-enabled">状态</label>
+        <label class="radio"><input type="checkbox" id="pest-enabled" name="enabled" value="1" {{ 'checked' if not sel_pest or sel_pest.enabled else '' }}> 启用</label>
+      </div>
+    </div>
+    <div class="form-grid">
+      <div class="form-row"><label for="pest-sym">症状</label><textarea class="input" id="pest-sym" name="symptoms" rows="2">{{ sel_pest.symptoms or '' if sel_pest else '' }}</textarea></div>
+      <div class="form-row"><label for="pest-cause">病因</label><textarea class="input" id="pest-cause" name="cause" rows="2">{{ sel_pest.cause or '' if sel_pest else '' }}</textarea></div>
+      <div class="form-row"><label for="pest-treat">防治 / 处置</label><textarea class="input" id="pest-treat" name="treatment" rows="2">{{ sel_pest.treatment or '' if sel_pest else '' }}</textarea></div>
+      <div class="form-row"><label for="pest-prev">预防</label><textarea class="input" id="pest-prev" name="prevention" rows="2">{{ sel_pest.prevention or '' if sel_pest else '' }}</textarea></div>
+    </div>
+    <div class="form-row">
+      <label>关联植物</label>
+      <div class="checkbox-list">
+        {% for p in plants %}
+        <label><input type="checkbox" name="plant_ids" value="{{ p.id }}" {{ 'checked' if sel_pest and p.id in sel_pest.plant_ids else '' }}> {{ p.name }}</label>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">保存病虫害</button>
+      {% if sel_pest %}
+      <button class="btn btn-danger" type="submit" formaction="/admin/pests/delete" formnovalidate>删除该病虫害</button>
+      {% endif %}
+    </div>
+  </form>
+</section>
+
+<section class="card" id="templates">
+  <div class="card-head"><h2>养护模板</h2></div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>ID</th><th>植物</th><th>季节</th><th>生长阶段</th><th>任务类型</th><th>标题</th><th>间隔天数</th><th>状态</th><th>操作</th></tr></thead>
+      <tbody>
+      {% for t in templates %}
+      <tr>
+        <td>{{ t.id }}</td><td>{{ t.plant_name or '通用' }}</td><td>{{ t.season or '' }}</td>
+        <td>{{ t.growth_stage or '' }}</td><td>{{ t.task_type }}</td><td>{{ t.title }}</td>
+        <td>{{ t.interval_days if t.interval_days is not none else '' }}</td>
+        <td>{% if t.enabled %}<span class="badge badge-primary">启用</span>{% else %}<span class="badge">停用</span>{% endif %}</td>
+        <td><a href="/admin/plants?template_id={{ t.id }}#template-form">编辑</a></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="9" class="empty">暂无养护模板</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div id="template-form" class="section-title"><h3>{{ '编辑模板 #' + sel_tpl.id|string if sel_tpl else '新增养护模板' }}</h3></div>
+  <form method="post" action="/admin/templates/save" class="form">
+    <input type="hidden" name="template_id" value="{{ sel_tpl.id if sel_tpl else '' }}">
+    <div class="form-grid-3">
+      <div class="form-row">
+        <label for="tpl-plant">植物(通用=不选)</label>
+        <select class="input" id="tpl-plant" name="plant_id">
+          <option value="">通用</option>
+          {% for p in plants %}
+          <option value="{{ p.id }}" {{ 'selected' if sel_tpl and sel_tpl.plant_id == p.id else '' }}>{{ p.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-row">
+        <label for="tpl-season">季节</label>
+        <select class="input" id="tpl-season" name="season">
+          {% for s in seasons %}
+          <option value="{{ s }}" {{ 'selected' if sel_tpl and sel_tpl.season == s else '' }}>{{ s }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-row">
+        <label for="tpl-task">任务类型</label>
+        <select class="input" id="tpl-task" name="task_type">
+          {% for t in task_types %}
+          <option value="{{ t }}" {{ 'selected' if sel_tpl and sel_tpl.task_type == t else '' }}>{{ t }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-row">
+        <label for="tpl-stage">生长阶段(可空)</label>
+        <input class="input" id="tpl-stage" name="growth_stage" value="{{ sel_tpl.growth_stage or '' if sel_tpl else '' }}">
+      </div>
+      <div class="form-row">
+        <label for="tpl-title">标题</label>
+        <input class="input" id="tpl-title" name="title" value="{{ sel_tpl.title if sel_tpl else '' }}" required>
+      </div>
+      <div class="form-row">
+        <label for="tpl-interval">间隔天数(可空)</label>
+        <input class="input" id="tpl-interval" name="interval_days" type="number" min="0" value="{{ sel_tpl.interval_days if sel_tpl and sel_tpl.interval_days is not none else '' }}">
+      </div>
+    </div>
+    <div class="form-row">
+      <label for="tpl-instr">说明</label>
+      <textarea class="input" id="tpl-instr" name="instruction" rows="2">{{ sel_tpl.instruction or '' if sel_tpl else '' }}</textarea>
+    </div>
+    <div class="form-row">
+      <label class="radio"><input type="checkbox" name="enabled" value="1" {{ 'checked' if not sel_tpl or sel_tpl.enabled else '' }}> 启用</label>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">保存模板</button>
+      {% if sel_tpl %}
+      <button class="btn btn-danger" type="submit" formaction="/admin/templates/delete" formnovalidate>删除该模板</button>
+      {% endif %}
+    </div>
+  </form>
+</section>
+{% endblock %}

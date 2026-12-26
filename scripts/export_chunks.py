@@ -21,6 +21,11 @@ sys.path.insert(0, ROOT)
 from retrieval import settings as st  # noqa: E402
 
 
+def _default_db():
+    return os.environ.get("APP_DB_PATH") or st.DB_PATH
+
+
+
 def content_hash(chunks):
     """按导出片段内容计算 hash(供 rag 判断缓存是否可复用)。"""
     h = hashlib.sha1()
@@ -44,7 +49,7 @@ def _ensure_columns(conn):
 
 def export_chunks(db_path=None, out_path=None, kb_hash=None):
     """读取 app.db → 写 chunks.json(启用文档/片段);返回片段数。"""
-    db_path = db_path or st.DB_PATH
+    db_path = db_path or _default_db()
     out_path = out_path or st.CHUNKS_CACHE
     if not os.path.exists(db_path):
         raise FileNotFoundError(f"数据库不存在:{db_path};请先运行 python scripts/init_db.py")

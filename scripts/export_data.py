@@ -18,6 +18,11 @@ sys.path.insert(0, ROOT)
 
 from retrieval import settings as st  # noqa: E402
 
+
+def _default_db():
+    return os.environ.get("APP_DB_PATH") or st.DB_PATH
+
+
 WHATS = ["plants", "pests", "templates", "dict"]
 CSV_HEADERS = {
     "plants": ["name", "latin_name", "family", "genus", "description",
@@ -31,7 +36,7 @@ CSV_HEADERS = {
 
 
 def export_rows(what, db_path=None):
-    db_path = db_path or st.DB_PATH
+    db_path = db_path or _default_db()
     if not os.path.exists(db_path):
         raise FileNotFoundError(f"数据库不存在:{db_path};请先运行 python scripts/init_db.py")
     conn = sqlite3.connect(db_path)

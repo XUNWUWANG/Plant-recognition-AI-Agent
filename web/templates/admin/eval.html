@@ -1,0 +1,187 @@
+{% extends "layouts/admin.html" %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>评测题管理与评测看板</h1>
+    <p class="muted">题目/相关性编辑;看板只读聚合(评测由 CLI <code>python -m retrieval.eval</code> 触发)。</p>
+  </div>
+</section>
+{% if msg %}<div class="alert alert-success">{{ msg }}</div>{% endif %}
+{% if err %}<div class="alert alert-error">{{ err }}</div>{% endif %}
+
+<section class="card" id="cases">
+  <div class="card-head"><h2>评测题</h2></div>
+  <form method="get" action="/admin/eval" class="toolbar">
+    <div class="form-row"><label for="f-split">split</label>
+      <select class="input" id="f-split" name="split">
+        <option value="">全部</option>
+        {% for s in ['main', 'blind'] %}<option value="{{ s }}" {{ 'selected' if split == s else '' }}>{{ s }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="form-row"><label for="f-type">type</label>
+      <select class="input" id="f-type" name="type">
+        <option value="">全部</option>
+        {% for t in case_types %}<option value="{{ t }}" {{ 'selected' if type == t else '' }}>{{ t }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="form-row"><label for="f-diff">difficulty</label>
+      <select class="input" id="f-diff" name="difficulty">
+        <option value="">全部</option>
+        {% for d in ['easy', 'medium', 'hard'] %}<option value="{{ d }}" {{ 'selected' if difficulty == d else '' }}>{{ d }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="form-row"><label for="f-kw">关键词</label>
+      <input class="input" id="f-kw" name="keyword" value="{{ keyword }}">
+    </div>
+    <button class="btn btn-primary" type="submit">查询</button>
+    <a class="btn" href="/admin/eval">重置</a>
+  </form>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>ID</th><th>split</th><th>type</th><th>难度</th><th>题干</th><th>植物提示</th><th>相关数</th><th>操作</th></tr></thead>
+      <tbody>
+      {% for c in cases %}
+      <tr>
+        <td class="mono">{{ c.id }}</td><td>{{ c.split }}</td><td>{{ c.type }}</td>
+        <td>{{ c.difficulty or '' }}</td><td>{{ c.query }}</td><td>{{ c.plant_hint or '' }}</td>
+        <td>{{ c.rel_count }}</td>
+        <td><a href="/admin/eval?case_id={{ c.id }}#case-form">编辑</a></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="8" class="empty">没有符合条件的题目</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card" id="case-form">
+  <div class="card-head"><h2>{{ '编辑题目 ' + selected.id if selected else '新增题目' }}</h2></div>
+  <form method="get" action="/admin/eval#case-form" class="toolbar">
+    {% if selected %}<input type="hidden" name="case_id" value="{{ selected.id }}">{% endif %}
+    <div class="form-row"><label for="chunk-q">搜索相关片段</label>
+      <input class="input" id="chunk-q" name="chunk_q" value="{{ chunk_q }}" placeholder="关键词,如 浇水 / 绿萝"></div>
+    <button class="btn" type="submit">搜索片段</button>
+  </form>
+  <form method="post" action="/admin/eval/case/save" class="form">
+    <input type="hidden" name="case_id" value="{{ selected.id if selected else '' }}">
+    <div class="form-grid">
+      <div class="form-row"><label for="c-query">题干</label>
+        <textarea class="input" id="c-query" name="query" rows="2" required>{{ selected.query if selected else '' }}</textarea></div>
+      <div class="form-row"><label for="c-note">备注</label>
+        <input class="input" id="c-note" name="note" value="{{ selected.note or '' if selected else '' }}"></div>
+    </div>
+    <div class="form-grid-3">
+      <div class="form-row"><label for="c-type">type</label>
+        <select class="input" id="c-type" name="type">
+          {% for t in case_types %}<option value="{{ t }}" {{ 'selected' if selected and selected.type == t else '' }}>{{ t }}</option>{% endfor %}
+        </select></div>
+      <div class="form-row"><label for="c-split">split</label>
+        <select class="input" id="c-split" name="split">
+          {% for s in ['main', 'blind'] %}<option value="{{ s }}" {{ 'selected' if selected and selected.split == s else '' }}>{{ s }}</option>{% endfor %}
+        </select></div>
+      <div class="form-row"><label for="c-diff">difficulty</label>
+        <select class="input" id="c-diff" name="difficulty">
+          <option value="">-</option>
+          {% for d in ['easy', 'medium', 'hard'] %}<option value="{{ d }}" {{ 'selected' if selected and selected.difficulty == d else '' }}>{{ d }}</option>{% endfor %}
+        </select></div>
+      <div class="form-row"><label for="c-plant">植物提示(可空)</label>
+        <input class="input" id="c-plant" name="plant_hint" value="{{ selected.plant_hint or '' if selected else '' }}"></div>
+    </div>
+    <div class="form-row">
+      <label>相关片段(勾选;unanswerable 不勾选)</label>
+      {% if opts %}
+      <div class="checkbox-list" id="relevant-list">
+        {% for o in opts %}
+        <label><input type="checkbox" name="relevant" value="{{ o.id }}" {{ 'checked' if selected and o.id in selected.relevant else '' }}> {{ o.label }}</label>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty">可先用上方“搜索相关片段”查找,或直接填写 chunk_id 列表:</div>
+      {% endif %}
+      {% if not selected %}
+      <input class="input" name="relevant_manual" placeholder="也可手动填写 chunk_id,英文逗号分隔(可选)" style="margin-top:8px">
+      {% endif %}
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">保存题目与相关性</button>
+      {% if selected %}
+      <button class="btn btn-danger" type="submit" formaction="/admin/eval/case/delete" formnovalidate>删除该题目</button>
+      {% endif %}
+    </div>
+  </form>
+</section>
+
+<section class="card" id="dashboard">
+  <div class="card-head"><h2>评测看板(只读)</h2></div>
+  <form method="get" action="/admin/eval#dashboard" class="toolbar">
+    <div class="form-row"><label for="run-id">选择 run_id</label>
+      <select class="input" id="run-id" name="run_id" onchange="this.form.submit()">
+        {% for r in runs %}
+        <option value="{{ r.run_id }}" {{ 'selected' if rid == r.run_id else '' }}>{{ r.run_id }} · {{ r.config }} · {{ r.created_at }}</option>
+        {% endfor %}
+      </select></div>
+    <button class="btn" type="submit">刷新看板</button>
+  </form>
+  {% if dash.summary %}
+  {% set s = dash.summary[0] %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>run_id</th><th>config</th><th>Top-1</th><th>Recall@5</th><th>MRR</th><th>延迟中位(ms)</th><th>延迟 P95(ms)</th></tr></thead>
+      <tbody><tr>
+        <td>{{ s.run_id }}</td><td>{{ s.config }}</td>
+        <td>{{ '%.3f'|format(s.top1) if s.top1 is not none else '-' }}</td>
+        <td>{{ '%.3f'|format(s.recall5) if s.recall5 is not none else '-' }}</td>
+        <td>{{ '%.3f'|format(s.mrr) if s.mrr is not none else '-' }}</td>
+        <td>{{ '%.2f'|format(s.latency_med_ms) if s.latency_med_ms is not none else '-' }}</td>
+        <td>{{ '%.2f'|format(s.latency_p95_ms) if s.latency_p95_ms is not none else '-' }}</td>
+      </tr></tbody>
+    </table>
+  </div>
+  <div class="grid grid-2" style="margin-top:12px">
+    <div>
+      <h3>分类型</h3>
+      <table class="table">
+        <thead><tr><th>type</th><th>题数</th><th>Top-1</th><th>Recall@5</th><th>MRR</th></tr></thead>
+        <tbody>
+        {% for r in dash.by_type %}
+        <tr><td>{{ r.type }}</td><td>{{ r.n }}</td>
+          <td>{{ '%.3f'|format(r.top1) if r.top1 is not none else '-' }}</td>
+          <td>{{ '%.3f'|format(r.recall5) if r.recall5 is not none else '-' }}</td>
+          <td>{{ '%.3f'|format(r.mrr) if r.mrr is not none else '-' }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div>
+      <h3>路由分布</h3>
+      <table class="table">
+        <thead><tr><th>route</th><th>题数</th><th>回退次数</th></tr></thead>
+        <tbody>
+        {% for r in dash.route_dist %}
+        <tr><td>{{ r.route }}</td><td>{{ r.n }}</td><td>{{ r.retried or 0 }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <h3>失败案例(Recall@5 &lt; 1,最多 20 条)</h3>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>case_id</th><th>query</th><th>type</th><th>route</th><th>top1_id</th><th>recall5</th><th>mrr</th></tr></thead>
+      <tbody>
+      {% for f in dash.failures %}
+      <tr><td class="mono">{{ f.case_id }}</td><td>{{ f.query or '' }}</td><td>{{ f.type }}</td>
+        <td>{{ f.route }}</td><td class="mono">{{ f.top1_id or '' }}</td>
+        <td>{{ '%.3f'|format(f.recall5) }}</td><td>{{ '%.3f'|format(f.mrr) }}</td></tr>
+      {% else %}
+      <tr><td colspan="7" class="empty">该次运行没有失败案例</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty">暂无评测记录,运行 <code>python -m retrieval.eval</code> 后刷新。</div>
+  {% endif %}
+</section>
+{% endblock %}

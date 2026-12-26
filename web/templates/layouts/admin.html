@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block head %}<link rel="stylesheet" href="/static/css/admin.css">{% endblock %}
+{% block body_class %}admin-body{% endblock %}
+{% block body %}
+<div class="admin-shell">
+  <aside class="sidebar">
+    <a class="brand" href="/admin"><span class="brand-mark">🌿</span>管理端</a>
+    <nav aria-label="管理端导航">
+      <a href="/admin" class="{{ 'active' if active == 'admin' else '' }}">总览</a>
+      <a href="/admin/plants" class="{{ 'active' if active == 'plants' else '' }}">基础数据</a>
+      <a href="/admin/eval" class="{{ 'active' if active == 'eval' else '' }}">评测题与看板</a>
+      <a href="/admin/kb" class="{{ 'active' if active == 'kb' else '' }}">知识库</a>
+      <a href="/admin/messages" class="{{ 'active' if active == 'messages' else '' }}">公告与消息</a>
+      <a href="/admin/data" class="{{ 'active' if active == 'data' else '' }}">数据字典 / 导入导出</a>
+    </nav>
+    <div class="side-foot">
+      <a href="/">← 返回用户端</a>
+      <a href="#" id="logout-btn">退出登录</a>
+    </div>
+  </aside>
+  <div class="admin-main">
+    <header class="admin-topbar">
+      <div class="crumbs">管理端 / {{ title }}</div>
+      <div class="user-menu">
+        <span class="user-name">{{ user.display_name or user.username }}(admin)</span>
+      </div>
+    </header>
+    <main class="admin-content">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}{% block admin_scripts %}{% endblock %}{% endblock %}

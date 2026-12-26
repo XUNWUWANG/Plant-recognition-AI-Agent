@@ -5,7 +5,7 @@ import os
 import gradio as gr
 
 from auth import service as auth_service
-from db.connection import query_all, query_one, transaction
+from db.connection import db_path as resolve_db_path, query_all, query_one, transaction
 from retrieval import settings as st
 from scripts import export_data as export_mod
 from scripts import import_data as import_mod
@@ -73,7 +73,7 @@ def delete_dict_item(token, item_id, db_path=None):
 def export_file(token, what, fmt, out_path=None, db_path=None):
     _admin(token, db_path)
     out = out_path or os.path.join(st.BASE_DIR, "data", "exports", f"{what}.{fmt}")
-    return export_mod.export_data(what, fmt, out, db_path=db_path or st.DB_PATH)
+    return export_mod.export_data(what, fmt, out, db_path=db_path or resolve_db_path())
 
 
 def import_file(token, what, file_path, dry_run=False, db_path=None):
@@ -81,7 +81,7 @@ def import_file(token, what, file_path, dry_run=False, db_path=None):
     if not file_path or not os.path.exists(file_path):
         raise ValueError("请先上传 .json 或 .csv 文件")
     return import_mod.import_data(what, file_path, dry_run=dry_run,
-                                  db_path=db_path or st.DB_PATH)
+                                  db_path=db_path or resolve_db_path())
 
 
 def _dict_rows(rows):

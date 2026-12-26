@@ -1,0 +1,85 @@
+{% extends "layouts/admin.html" %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>知识库管理</h1>
+    <p class="muted">上传 txt/md 文档、管理切片、重建检索索引(DB → chunks.json → BM25/向量)。</p>
+  </div>
+  <span class="badge">DB 片段 {{ stats.db_total }} / 启用 {{ stats.db_enabled }} / 内存 {{ stats.rag_chunks }}</span>
+</section>
+{% if msg %}<div class="alert alert-success">{{ msg }}</div>{% endif %}
+{% if err %}<div class="alert alert-error">{{ err }}</div>{% endif %}
+
+<section class="card">
+  <div class="card-head"><h2>上传知识文档</h2><span class="muted small">仅 .txt / .md,结构:## 植物名 / ### 小节</span></div>
+  <form method="post" action="/admin/kb/upload" enctype="multipart/form-data" class="inline-form">
+    <input class="input" type="file" name="file" accept=".txt,.md" required style="max-width:320px">
+    <button class="btn btn-primary" type="submit">导入文档</button>
+    <button class="btn" type="submit" formaction="/admin/kb/rebuild" formnovalidate>重建索引</button>
+  </form>
+</section>
+
+<section class="card" id="docs">
+  <div class="card-head"><h2>文档列表</h2></div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>ID</th><th>文件名</th><th>标题</th><th>状态</th><th>片段数</th><th>启用数</th><th>操作</th></tr></thead>
+      <tbody>
+      {% for d in docs %}
+      <tr>
+        <td>{{ d.id }}</td><td>{{ d.filename }}</td><td>{{ d.title or '' }}</td>
+        <td>{% if d.status == 'enabled' %}<span class="badge badge-primary">启用</span>{% else %}<span class="badge">停用</span>{% endif %}</td>
+        <td>{{ d.chunks }}</td><td>{{ d.enabled_chunks }}</td>
+        <td>
+          <a href="/admin/kb?doc_id={{ d.id }}#chunks">查看切片</a>
+          <form method="post" action="/admin/kb/doc/status" class="inline-form" style="display:inline">
+            <input type="hidden" name="doc_id" value="{{ d.id }}">
+            <input type="hidden" name="status" value="{{ 'disabled' if d.status == 'enabled' else 'enabled' }}">
+            <button class="btn btn-sm" type="submit">{{ '停用' if d.status == 'enabled' else '启用' }}</button>
+          </form>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" class="empty">暂无导入文档;内置 140 片段来自 kb/ 种子,未关联文档。</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card" id="chunks">
+  <div class="card-head"><h2>切片列表{% if doc_id %}(文档 #{{ doc_id }}){% endif %}</h2>
+    {% if doc_id %}<a class="btn btn-sm" href="/admin/kb">查看全部</a>{% endif %}</div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>chunk_id</th><th>植物</th><th>小节</th><th>状态</th><th>正文</th><th>操作</th></tr></thead>
+      <tbody>
+      {% for c in chunks %}
+      <tr>
+        <td class="mono">{{ c.chunk_id }}</td><td>{{ c.plant }}</td><td>{{ c.section }}</td>
+        <td>{% if c.is_enabled %}<span class="badge badge-primary">启用</span>{% else %}<span class="badge">停用</span>{% endif %}</td>
+        <td>{{ c.text }}</td>
+        <td><a href="/admin/kb?doc_id={{ doc_id or '' }}&chunk_id={{ c.chunk_id }}#chunk-form">编辑</a></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6" class="empty">暂无切片</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if selected_chunk %}
+  <div id="chunk-form" class="section-title"><h3>编辑片段 {{ selected_chunk.chunk_id }}</h3></div>
+  <form method="post" action="/admin/kb/chunk/save" class="form">
+    <input type="hidden" name="chunk_id" value="{{ selected_chunk.chunk_id }}">
+    <input type="hidden" name="doc_id" value="{{ doc_id or '' }}">
+    <div class="form-row"><label for="chunk-text">正文</label>
+      <textarea class="input" id="chunk-text" name="text" rows="4" required>{{ selected_chunk.text }}</textarea></div>
+    <div class="form-row">
+      <label class="radio"><input type="checkbox" name="enabled" value="1" {{ 'checked' if selected_chunk.is_enabled else '' }}> 启用该片段</label></div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">保存片段</button>
+      <span class="muted small">保存后请点击“重建索引”生效</span></div>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

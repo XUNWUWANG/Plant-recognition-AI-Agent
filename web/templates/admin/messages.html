@@ -1,0 +1,78 @@
+{% extends "layouts/admin.html" %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>公告与消息</h1>
+    <p class="muted">管理公告发布/取消发布/删除,向指定用户发送站内消息。</p>
+  </div>
+</section>
+{% if msg %}<div class="alert alert-success">{{ msg }}</div>{% endif %}
+{% if err %}<div class="alert alert-error">{{ err }}</div>{% endif %}
+
+<section class="card">
+  <div class="card-head"><h2>系统公告</h2></div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>ID</th><th>标题</th><th>正文</th><th>状态</th><th>创建时间</th><th>操作</th></tr></thead>
+      <tbody>
+      {% for a in announcements %}
+      <tr>
+        <td>{{ a.id }}</td><td>{{ a.title }}</td><td>{{ a.body }}</td>
+        <td>{% if a.published %}<span class="badge badge-primary">已发布</span>{% else %}<span class="badge">未发布</span>{% endif %}</td>
+        <td>{{ a.created_at }}</td>
+        <td>
+          <a href="/admin/messages?ann_id={{ a.id }}#ann-form">编辑</a>
+          <form method="post" action="/admin/messages/announcement/publish" class="inline-form" style="display:inline">
+            <input type="hidden" name="ann_id" value="{{ a.id }}">
+            <input type="hidden" name="published" value="{{ '0' if a.published else '1' }}">
+            <button class="btn btn-sm" type="submit">{{ '取消发布' if a.published else '发布' }}</button>
+          </form>
+          <form method="post" action="/admin/messages/announcement/delete" class="inline-form" style="display:inline" onsubmit="return confirm('确认删除该公告?')">
+            <input type="hidden" name="ann_id" value="{{ a.id }}">
+            <button class="btn btn-sm btn-danger" type="submit">删除</button>
+          </form>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6" class="empty">暂无公告</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div id="ann-form" class="section-title"><h3>{{ '编辑公告 #' + sel_ann.id|string if sel_ann else '新增公告' }}</h3></div>
+  <form method="post" action="/admin/messages/announcement/save" class="form">
+    <input type="hidden" name="ann_id" value="{{ sel_ann.id if sel_ann else '' }}">
+    <div class="form-row"><label for="ann-title">标题</label>
+      <input class="input" id="ann-title" name="title" value="{{ sel_ann.title if sel_ann else '' }}" required></div>
+    <div class="form-row"><label for="ann-body">正文</label>
+      <textarea class="input" id="ann-body" name="body" rows="3" required>{{ sel_ann.body if sel_ann else '' }}</textarea></div>
+    <div class="form-row">
+      <label class="radio"><input type="checkbox" name="published" value="1" {{ 'checked' if not sel_ann or sel_ann.published else '' }}> 发布</label></div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">保存公告</button></div>
+  </form>
+</section>
+
+<section class="card">
+  <div class="card-head"><h2>发送站内消息</h2></div>
+  <form method="post" action="/admin/messages/send" class="form">
+    <div class="form-grid-3">
+      <div class="form-row"><label for="msg-user">选择用户</label>
+        <select class="input" id="msg-user" name="user_id">
+          {% for u in users %}
+          <option value="{{ u.id }}">{{ u.id }} · {{ u.username }}({{ u.role }})</option>
+          {% endfor %}
+        </select></div>
+      <div class="form-row"><label for="msg-kind">类型</label>
+        <select class="input" id="msg-kind" name="kind">
+          {% for k in kinds %}<option value="{{ k }}">{{ k }}</option>{% endfor %}
+        </select></div>
+      <div class="form-row"><label for="msg-title">标题</label>
+        <input class="input" id="msg-title" name="title" required></div>
+    </div>
+    <div class="form-row"><label for="msg-body">正文</label>
+      <textarea class="input" id="msg-body" name="body" rows="3" required></textarea></div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">发送消息</button></div>
+  </form>
+</section>
+{% endblock %}

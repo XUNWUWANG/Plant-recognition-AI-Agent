@@ -1,0 +1,7 @@
+/* 管理端补充样式(CR-025):沿用 app.css 设计系统 */
+.admin-content h1 { margin-bottom: 4px; }
+.admin-content .card-head h2 { font-size: 18px; }
+.admin-content .section-title h3 { margin: 0; }
+.admin-content form.inline-form { display: inline-flex; }
+.admin-content .table td form.inline-form + form.inline-form { margin-left: 4px; }
+.admin-content .checkbox-list label { cursor: pointer; }

@@ -1,0 +1,59 @@
+{% extends "layouts/admin.html" %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>管理端总览</h1>
+    <p class="muted">系统数据只读统计,写操作请前往对应管理页。</p>
+  </div>
+</section>
+
+<section class="stat-grid">
+  <div class="stat-card"><div class="stat-value">{{ stats.plants }}</div><div class="stat-label">植物主数据</div></div>
+  <div class="stat-card"><div class="stat-value">{{ stats.chunks_enabled }} / {{ stats.chunks_total }}</div><div class="stat-label">启用 / 全部知识片段</div></div>
+  <div class="stat-card"><div class="stat-value">{{ stats.qa_count }}</div><div class="stat-label">问答记录</div></div>
+  <div class="stat-card"><div class="stat-value">{{ stats.user_count }}</div><div class="stat-label">用户数</div></div>
+  <div class="stat-card"><div class="stat-value">{{ latest.run_id if latest.run_id else '-' }}</div><div class="stat-label">最新评测 run_id</div></div>
+</section>
+
+<div class="grid grid-2">
+  <section class="card">
+    <div class="card-head"><h2>最新一次评测</h2></div>
+    {% if latest.summary %}
+    {% set s = latest.summary[0] %}
+    <table class="table">
+      <tbody>
+      <tr><th>config</th><td>{{ s.config }}</td></tr>
+      <tr><th>Top-1</th><td>{{ '%.3f'|format(s.top1) if s.top1 is not none else '-' }}</td></tr>
+      <tr><th>Recall@5</th><td>{{ '%.3f'|format(s.recall5) if s.recall5 is not none else '-' }}</td></tr>
+      <tr><th>MRR</th><td>{{ '%.3f'|format(s.mrr) if s.mrr is not none else '-' }}</td></tr>
+      <tr><th>延迟中位</th><td>{{ '%.2f ms'|format(s.latency_med_ms) if s.latency_med_ms is not none else '-' }}</td></tr>
+      <tr><th>时间</th><td>{{ s.created_at }}</td></tr>
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty">暂无评测记录,可运行 <code>python -m retrieval.eval</code> 后刷新。</div>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>最近评测运行</h2></div>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>run_id</th><th>config</th><th>Recall@5</th><th>MRR</th><th>时间</th></tr></thead>
+        <tbody>
+        {% for r in runs %}
+        <tr>
+          <td>{{ r.run_id }}</td><td>{{ r.config }}</td>
+          <td>{{ '%.3f'|format(r.recall5) if r.recall5 is not none else '-' }}</td>
+          <td>{{ '%.3f'|format(r.mrr) if r.mrr is not none else '-' }}</td>
+          <td>{{ r.created_at }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="empty">暂无记录</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}
