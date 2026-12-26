@@ -87,7 +87,7 @@ class TestAuth(unittest.TestCase):
         self.assertIsNone(auth.ensure_admin(self.db, verbose=False))
 
     def test_ui_requires_login_and_records_history(self):
-        from plant import ui as plant_ui
+        from plant.services import account as plant_ui
 
         out, qa_id = plant_ui.run_qa(None, "本地模型识别", "绿萝怎么养",
                                      token=None, db_path=self.db)

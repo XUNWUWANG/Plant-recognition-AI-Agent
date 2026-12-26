@@ -9,7 +9,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from auth import service as auth  # noqa: E402
-from plant.pages import admin_kb  # noqa: E402
+from plant.services import kb as admin_kb  # noqa: E402
 from retrieval import kb_parse, rag, settings as st  # noqa: E402
 from scripts import export_chunks as export_mod  # noqa: E402
 from scripts import import_kb_doc as import_mod  # noqa: E402

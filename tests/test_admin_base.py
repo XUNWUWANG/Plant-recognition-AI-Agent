@@ -9,7 +9,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from auth import service as auth  # noqa: E402
-from plant.pages import admin_base as ab  # noqa: E402
+from plant.services import base as ab  # noqa: E402
 from scripts import init_db as init_mod  # noqa: E402
 
 

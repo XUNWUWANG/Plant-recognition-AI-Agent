@@ -21,9 +21,10 @@ from db import messages as msg_db
 from db import qa as qa_db
 from db.connection import query_all, query_one
 from plant import orchestrator
-from plant.pages import admin_base, admin_data, admin_eval, admin_kb
-from plant.pages import messages as msg_page
-from plant.pages.diagnosis import format_result, recent_records, save_diagnosis
+from plant.services import (account, base as admin_base, data as admin_data,
+                            eval as admin_eval, kb as admin_kb,
+                            messages as msg_page)
+from plant.services.diagnosis import format_result, recent_records, save_diagnosis
 from vision.diagnosis import diagnose_plant
 
 from .deps import (clear_session_cookie, get_current_token, get_current_user,

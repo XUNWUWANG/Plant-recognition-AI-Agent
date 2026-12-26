@@ -1,5 +1,4 @@
 openai
-gradio
 fastapi
 uvicorn
 jinja2

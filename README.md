@@ -11,11 +11,18 @@
 ```
 code/
 ├── config.py           配置(API Key、模型名、CV 路径)
-├── app.py              启动入口(界面与编排在 plant/)
+├── app.py              启动入口(uvicorn 启动 web.app,FastAPI)
+├── web/                Web 前端(FastAPI + Jinja2 + 原生 JS)
+│   ├── app.py          13 个页面路由 + 用户端 JSON API
+│   ├── deps.py         Cookie 会话与权限辅助
+│   ├── templates/      base / layouts(user,admin)/ 用户端 7 页 / admin 6 页 / 403 / 404
+│   └── static/         css/app.css、css/admin.css、js/*.js
 ├── plant/              产品层
 │   ├── orchestrator.py 编排:识别 → 检索/建议 → Markdown
 │   ├── render.py       花语、置信度与建议渲染
-│   └── ui.py           Gradio 界面与回调
+│   └── services/       业务服务层:account/base/eval/kb/messages/data/diagnosis
+├── db/                 数据库访问层:连接/事务/查询/问答记录/消息
+├── auth/               认证:PBKDF2 密码哈希、内存会话、角色权限
 ├── llm.py              大模型客户端(懒加载)
 ├── vision/             识图:api(大模型)/ local(本地 CV)
 ├── advice/             养护建议:检索 + LLM / 离线原文
@@ -67,8 +74,11 @@ DEEPSEEK_API_KEY=sk-你的key
 ## 四、运行
 
 ```bash
-# 启动网页界面(浏览器打开 http://127.0.0.1:7860)
+# 启动 Web 界面(FastAPI 多页面,浏览器打开 http://127.0.0.1:7860/login)
 python app.py
+# 页面:登录 / 用户端(首页、识别问答、病虫害诊断、历史记录、消息与公告、账号设置)
+#      管理端(总览、基础数据、评测题与看板、知识库、公告与消息、数据字典/导入导出)
+# 管理员登录后默认进入 /admin,普通用户默认进入 /
 
 # 已下载过嵌入模型后,推荐用离线模式启动,避免每次联网校验卡顿
 # Windows:

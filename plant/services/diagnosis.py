@@ -1,9 +1,8 @@
-"""病虫害图片辅助诊断页面(CR-019):需登录,结果写入 diagnosis_record。"""
+"""病虫害辅助诊断服务(CR-019),从 plant/pages/diagnosis.py 抽出。"""
 
 import json
 from datetime import datetime
 
-import gradio as gr
 
 import config as cfg
 from auth import service as auth_service
@@ -106,21 +105,3 @@ def refresh_records(token, db_path=None):
     if not user:
         return []
     return records_table(user["id"], db_path=db_path)[0]
-
-
-def build(session):
-    """在 ui.py 的 Tab 内构建页面。"""
-    img = gr.Image(type="filepath", height=260,
-                   label="病叶/病株照片(可上传/拍照/粘贴)",
-                   sources=["upload", "webcam", "clipboard"], interactive=True)
-    with gr.Row():
-        plant_name = gr.Textbox(label="植物名(可不填)", scale=1)
-        symptom = gr.Textbox(label="症状描述(可不填)", lines=2, scale=2)
-    btn = gr.Button("开始辅助诊断", variant="primary")
-    out = gr.Markdown()
-    msg = gr.Markdown("")
-    refresh = gr.Button("刷新记录", size="sm")
-    table = gr.Dataframe(headers=_REC_HEADERS, interactive=False)
-    btn.click(diagnose_for_ui, [img, plant_name, symptom, session],
-              [out, table, msg])
-    refresh.click(refresh_records, [session], [table])

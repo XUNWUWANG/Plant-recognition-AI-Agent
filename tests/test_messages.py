@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from auth import service as auth  # noqa: E402
 from db import messages as msg_db  # noqa: E402
-from plant.pages import messages as page  # noqa: E402
+from plant.services import messages as page  # noqa: E402
 from scripts import init_db as init_mod  # noqa: E402
 
 
