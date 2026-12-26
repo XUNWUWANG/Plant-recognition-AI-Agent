@@ -221,6 +221,9 @@ def blind_audit(path=None):
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
+    if "--help" in sys.argv or "-h" in sys.argv:
+        print(__doc__)
+        raise SystemExit(0)
     if "--blind-check" in sys.argv:
         blind_check()
         raise SystemExit(0)

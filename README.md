@@ -9,40 +9,27 @@
 ## 一、目录结构
 
 ```
-code/
-├── config.py           配置(API Key、模型名、CV 路径)
-├── app.py              启动入口(uvicorn 启动 web.app,FastAPI)
-├── web/                Web 前端(FastAPI + Jinja2 + 原生 JS)
-│   ├── app.py          13 个页面路由 + 用户端 JSON API
-│   ├── deps.py         Cookie 会话与权限辅助
-│   ├── templates/      base / layouts(user,admin)/ 用户端 7 页 / admin 6 页 / 403 / 404
-│   └── static/         css/app.css、css/admin.css、js/*.js
-├── plant/              产品层
-│   ├── orchestrator.py 编排:识别 → 检索/建议 → Markdown
-│   ├── render.py       花语、置信度与建议渲染
-│   └── services/       业务服务层:account/base/eval/kb/messages/data/diagnosis
-├── db/                 数据库访问层:连接/事务/查询/问答记录/消息
-├── auth/               认证:PBKDF2 密码哈希、内存会话、角色权限
-├── llm.py              大模型客户端(懒加载)
-├── vision/             识图:api(大模型)/ local(本地 CV)
-├── advice/             养护建议:检索 + LLM / 离线原文
-├── tools.py            兼容转发壳(compare.py 仍从此导入)
-├── retrieval/          检索子系统
-│   ├── settings.py     检索配置(模型、缓存、知识库、超参)
-│   ├── rag.py          检索入口(分块、路由、回退)
-│   ├── retrievers.py   BM25 / 稠密向量(Qwen3-Embedding)/ RRF 融合
-│   ├── router.py       查询特征路由 + 检索质量回退(CRAG-lite)
-│   └── eval.py         五组基线检索评测(公平消融见 CR-010)
-├── train.py            本地模型训练(支持 --mode full|reg|frozen)
-├── compare.py          双路线对比评测(输出 指标/对比表.md)
-├── download_images.py  数据集采集脚本(按关键词批量下载并清洗图片)
-├── scripts/build_eval.py  评测题候选生成(需人工改写)
-├── tests/              单元测试(chunk 解析、RRF、路由、兼容性)
+GraduationProject/
+├── pyproject.toml   requirements.txt
+├── app.py              薄入口:启动 plant_qa.web(FastAPI,127.0.0.1:7860)
+├── src/plant_qa/       标准包(所有运行代码)
+│   ├── __init__.py  __main__.py   # python -m plant_qa 启动
+│   ├── config.py  llm.py
+│   ├── auth/  db/  services/  retrieval/  vision/  advice/
+│   └── web/            FastAPI 路由、Jinja2 模板、静态 CSS/JS
+├── scripts/
+│   ├── cv/             train.py、compare.py、download_images.py
+│   ├── thesis/         build_proposal_docx.py、make_thesis_figures.py
+│   ├── init_db.py  export_chunks.py  import_kb_doc.py
+│   ├── export_data.py  import_data.py  import_eval.py  migrate_eval_db.py
+│   ├── build_eval.py  run_app.cmd
+├── tests/              单元测试 + Web 路由冒烟(67 项)
 ├── kb/                 植物养护知识库(文本,按植物 + 小节分块)
 ├── models/             训练权重、类别表;cache/ 为可重建的 chunks/向量缓存
-├── data/               训练集;eval/ 为评测集(eval_queries.jsonl)
+├── data/               schema.sql;eval/ 评测集(app.db、exports/ 为生成物,忽略)
+├── results/            cv/(对比表、公平复测) + retrieval/(检索评测结果与 eval.db)
 ├── docs/               开发契约(dev/)与论文材料(thesis/)
-└── 指标/               CV 产物;retrieval/ 为检索评测结果与 eval.db
+└── screenshots/
 ```
 
 ## 二、环境与依赖
@@ -88,20 +75,20 @@ scripts\run_app.cmd
 #   python app.py
 
 # 训练本地模型(三种策略)
-python train.py --mode frozen     # 冻结骨干 + 早停(最终采用)
-python train.py --mode full       # 全参数微调
-python train.py --mode reg        # 全参数 + 强增强 + 权重衰减
+python scripts/cv/train.py --mode frozen     # 冻结骨干 + 早停(最终采用)
+python scripts/cv/train.py --mode full       # 全参数微调
+python scripts/cv/train.py --mode reg        # 全参数 + 强增强 + 权重衰减
 
-# 双路线对比评测(生成 指标/对比表.md)
-python compare.py
+# 双路线对比评测(生成 results/cv/对比表.md)
+python scripts/cv/compare.py
 
 # 检索评测(五组基线,无需 API Key;公平消融与盲测见 CR-010/011;需在项目根目录运行)
-python -m retrieval.eval
-python -m retrieval.eval --configs bm25,dense   # 只跑指定组
-python -m retrieval.eval --limit 50             # 仅用前 N 条
+python -m plant_qa.retrieval.eval
+python -m plant_qa.retrieval.eval --configs bm25,dense   # 只跑指定组
+python -m plant_qa.retrieval.eval --limit 50             # 仅用前 N 条
 
 # 查看知识库分块统计
-python -m retrieval.rag --stats
+python -m plant_qa.retrieval.rag --stats
 
 # 单元测试
 python -m unittest discover -s tests
@@ -137,17 +124,17 @@ set HF_ENDPOINT=https://hf-mirror.com
 ```
 
 - **离线路线**:选择“本地模型识别”时,识别与建议全程本地,不消耗 API 额度。
-- **评测产物**:`指标/retrieval/` 下已产出对比表、错误案例、阈值敏感性、延迟对比、库外问题表、盲症状对比表与 `eval.db`;agentic 对比待 CR-009。
+- **评测产物**:`results/retrieval/` 下已产出对比表、错误案例、阈值敏感性、延迟对比、库外问题表、盲症状对比表与 `eval.db`;agentic 对比待 CR-009。
 - **实测(120 题,P1 主表)**:`dense+filter` 点估计最高,Top-1/Recall@5/MRR = 0.700/0.950/0.836;指标附 Wilson/bootstrap 区间,延迟按 bfloat16 / 4 线程 / 重复 3 次固定口径。
 - **盲题结果(CR-011/014)**:60 条无植物名可答题上,最佳无过滤基线 `hybrid` Recall@5 0.558,`adaptive` 0.533(差 −0.025,判为等价);`dense` 路由首次触发 44 次;保留规则 5,不改产品路由。
 - **公平对照提醒**:Adaptive 的增益主要来自“识别到植物后只在该植物范围内检索”;adaptive 与 dense+filter 的质量差 CI 跨 0(Recall@5 −0.023 [−0.055,+0.005]);CR-012 固定口径下 adaptive 均值延迟 605ms,低于 dense+filter 810ms 与 hybrid+filter 842ms。**路由不提升质量,主要价值是降低均值延迟。**
 
 ## 六、数据集说明
 
-训练数据集(20 类、共 763 张)体积较大,**未随代码提供**。可用 `download_images.py` 重新采集:
+训练数据集(20 类、共 763 张)体积较大,**未随代码提供**。可用 `scripts/cv/download_images.py` 重新采集:
 
 ```bash
-python download_images.py "绿萝" 40     # 关键词 + 张数
+python scripts/cv/download_images.py "绿萝" 40     # 关键词 + 张数
 ```
 
 或向作者索取。测试集图片(`test_set/`)同样**未随仓库提供**,可自行采集若干张用于评测。
@@ -158,7 +145,7 @@ python download_images.py "绿萝" 40     # 关键词 + 张数
 
 - `models/best.pt`:最终采用的本地模型(20 类,冻结骨干 MobileNetV3-small),配合 `models/classes.json` 使用;
 - `models/hist_full.json`、`hist_reg.json`、`hist_frozen.json`:三种训练策略的逐轮记录;
-- `指标/对比表.md`:本地模型与大模型在同一测试集上的对比结果。
+- `results/cv/对比表.md`:本地模型与大模型在同一测试集上的对比结果。
 
 ## 八、许可
 

@@ -5,6 +5,8 @@
 """
 
 import os
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import sys
 
 from PIL import Image
@@ -42,7 +44,7 @@ def clean_dir(target_dir):
 if __name__ == "__main__":
     keyword = sys.argv[1]
     n = int(sys.argv[2]) if len(sys.argv) > 2 else 40
-    target = os.path.join("data", keyword.replace(" ", "_"))
+    target = os.path.join(ROOT, "data", keyword.replace(" ", "_"))
     print(f"下载「{keyword}」-> {target}(目标 {n} 张)")
     download(keyword, target, n)
     cleaned = clean_dir(target)

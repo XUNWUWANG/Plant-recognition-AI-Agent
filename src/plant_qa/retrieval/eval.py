@@ -1,15 +1,15 @@
 """检索评测:P1 公平协议、P2 原始协议,以及 CR-012 指标与产物。
 
 用法(需在项目根目录运行):
-    python -m retrieval.eval
-    python -m retrieval.eval --configs P2:bm25,P2:dense
-    python -m retrieval.eval --configs bm25,dense       # 简写映射到 P2
-    python -m retrieval.eval --configs P1:adaptive-filter  # ASCII "-" 也可
-    python -m retrieval.eval --limit 50
-    python -m retrieval.eval --cases data/eval/blind_queries.jsonl \
+    python -m plant_qa.retrieval.eval
+    python -m plant_qa.retrieval.eval --configs P2:bm25,P2:dense
+    python -m plant_qa.retrieval.eval --configs bm25,dense       # 简写映射到 P2
+    python -m plant_qa.retrieval.eval --configs P1:adaptive-filter  # ASCII "-" 也可
+    python -m plant_qa.retrieval.eval --limit 50
+    python -m plant_qa.retrieval.eval --cases data/eval/blind_queries.jsonl \
         --configs naive,bm25,dense,hybrid,adaptive \
-        --out 指标/retrieval/盲症状对比表.md \
-        --err 指标/retrieval/盲症状错误案例.md
+        --out results/retrieval/盲症状对比表.md \
+        --err results/retrieval/盲症状错误案例.md
 
 P1(主表):纯检索组统一实体过滤;adaptive 为产品路径;另设消融。
 P2(辅表):原五组行为不变(adaptive 含自动实体约束)。
@@ -852,8 +852,8 @@ def main():
     ap.add_argument("--configs", default=",".join(ALL_CONFIGS))
     ap.add_argument("--cases", default=None)
     ap.add_argument("--limit", type=int, default=0)
-    ap.add_argument("--out", default=os.path.join("指标", "retrieval", "检索对比表.md"))
-    ap.add_argument("--err", default=os.path.join("指标", "retrieval", "检索错误案例.md"))
+    ap.add_argument("--out", default=os.path.join(st.BASE_DIR, "results", "retrieval", "检索对比表.md"))
+    ap.add_argument("--err", default=os.path.join(st.BASE_DIR, "results", "retrieval", "检索错误案例.md"))
     ap.add_argument("--db", default=st.EVAL_DB)
     args = ap.parse_args()
 

@@ -1,8 +1,8 @@
-"""把旧评测库 指标/retrieval/eval.db 的三张结果表迁移到 app.db(旧库保留为备份)。
+"""把旧评测库 results/retrieval/eval.db 的三张结果表迁移到 app.db(旧库保留为备份)。
 
 用法(项目根目录):
     python scripts/migrate_eval_db.py
-    python scripts/migrate_eval_db.py --src 指标/retrieval/eval.db --dst data/app.db
+    python scripts/migrate_eval_db.py --src results/retrieval/eval.db --dst data/app.db
 """
 
 import argparse
@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.join(ROOT, "src"))
 from plant_qa.retrieval import settings as st  # noqa: E402
 
 SCHEMA_PATH = os.path.join(ROOT, "data", "schema.sql")
-OLD_DB = os.path.join(ROOT, "指标", "retrieval", "eval.db")
+OLD_DB = os.path.join(ROOT, "results", "retrieval", "eval.db")
 TABLES = {
     "eval_run": ["run_id", "config", "created_at", "recall5", "mrr",
                  "latency_med_ms", "latency_p95_ms"],

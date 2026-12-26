@@ -19,7 +19,7 @@ CHUNKS_CACHE = os.path.join(BASE_DIR, "models", "cache", "chunks.json")
 KB_DIR = os.path.join(BASE_DIR, "kb")
 EVAL_DIR = os.path.join(BASE_DIR, "data", "eval")
 DB_PATH = os.path.join(BASE_DIR, "data", "app.db")
-# CR-017:评测结果统一写入 app.db;指标/retrieval/eval.db 保留为只读备份
+# CR-017:评测结果统一写入 app.db;results/retrieval/eval.db 保留为只读备份
 EVAL_DB = DB_PATH
 
 # 检索超参

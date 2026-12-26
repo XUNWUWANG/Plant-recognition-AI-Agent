@@ -3,7 +3,7 @@
 <section class="page-head">
   <div>
     <h1>评测题管理与评测看板</h1>
-    <p class="muted">题目/相关性编辑;看板只读聚合(评测由 CLI <code>python -m retrieval.eval</code> 触发)。</p>
+    <p class="muted">题目/相关性编辑;看板只读聚合(评测由 CLI <code>python -m plant_qa.retrieval.eval</code> 触发)。</p>
   </div>
 </section>
 {% if msg %}<div class="alert alert-success">{{ msg }}</div>{% endif %}
@@ -181,7 +181,7 @@
     </table>
   </div>
   {% else %}
-  <div class="empty">暂无评测记录,运行 <code>python -m retrieval.eval</code> 后刷新。</div>
+  <div class="empty">暂无评测记录,运行 <code>python -m plant_qa.retrieval.eval</code> 后刷新。</div>
   {% endif %}
 </section>
 {% endblock %}

@@ -6,9 +6,9 @@
   --mode frozen  冻结骨干、只训分类头 + 强增强 + 权重衰减 + 早停(最终采用)
 
 用法:
-  python train.py --mode full
-  python train.py --mode reg
-  python train.py --mode frozen
+  python scripts/cv/train.py --mode full
+  python scripts/cv/train.py --mode reg
+  python scripts/cv/train.py --mode frozen
 
 产物:models/<mode>.pt、models/hist_<mode>.json、models/classes.json;
       当 mode=frozen 时同时覆盖 models/best.pt(演示用最终模型)。
@@ -28,7 +28,8 @@ import torch.optim as optim
 from torch.utils.data import DataLoader
 from torchvision import datasets, models, transforms
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "src"))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(ROOT, "src"))
 from plant_qa import config as cfg  # noqa: E402
 
 # ---------- 参数 ----------
@@ -109,7 +110,7 @@ PATIENCE = 5 if MODE == "frozen" else 10**9  # 非 frozen 不早停
 best_acc = 0.0
 no_improve = 0
 history = []
-ckpt = os.path.join("models", f"{MODE}.pt")
+ckpt = os.path.join(cfg.BASE_DIR, "models", f"{MODE}.pt")
 
 for epoch in range(EPOCHS):
     model.train()
@@ -144,7 +145,7 @@ for epoch in range(EPOCHS):
         best_acc = val_acc
         no_improve = 0
         torch.save(model.state_dict(), ckpt)
-        with open(os.path.join("models", "classes.json"), "w", encoding="utf-8") as f:
+        with open(os.path.join(cfg.BASE_DIR, "models", "classes.json"), "w", encoding="utf-8") as f:
             json.dump(ds.classes, f, ensure_ascii=False)
     else:
         no_improve += 1
@@ -152,7 +153,7 @@ for epoch in range(EPOCHS):
             print(f"[{MODE}] 连续 {PATIENCE} 轮无提升,早停于 epoch {epoch+1}", flush=True)
             break
 
-with open(os.path.join("models", f"hist_{MODE}.json"), "w", encoding="utf-8") as f:
+with open(os.path.join(cfg.BASE_DIR, "models", f"hist_{MODE}.json"), "w", encoding="utf-8") as f:
     json.dump(history, f, ensure_ascii=False, indent=1)
 
 if MODE == "frozen":

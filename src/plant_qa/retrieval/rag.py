@@ -1,8 +1,8 @@
 """知识库检索:分块 → 三路检索(BM25/向量/RRF)→ 路由与回退,返回相关片段。
 
 CLI:
-    python -m retrieval.rag --stats    打印 chunk 数量、每植物小节数
-    python -m retrieval.rag --rebuild  强制重建 chunks 缓存
+    python -m plant_qa.retrieval.rag --stats    打印 chunk 数量、每植物小节数
+    python -m plant_qa.retrieval.rag --rebuild  强制重建 chunks 缓存
 """
 
 import hashlib

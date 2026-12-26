@@ -1,6 +1,6 @@
-"""对比评测:同一测试集上,本地模型 vs DeepSeek 大模型,输出 指标/对比表.md。
+"""对比评测:同一测试集上,本地模型 vs DeepSeek 大模型,输出 results/cv/对比表.md。
 
-用法:先跑 python train.py,再 python compare.py。
+用法:先跑 python scripts/cv/train.py --mode frozen,再 python scripts/cv/compare.py。
 测试集文件名即真实标签(如 向日葵.jpg → 真实=向日葵),仅评估类别名一致的图片。
 指标诚实拆分:Top-1(预测第一名)与 Top-3(前三名命中)分开报。
 """
@@ -10,7 +10,8 @@ import json
 import os
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "src"))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(ROOT, "src"))
 from plant_qa import config as cfg  # noqa: E402
 from plant_qa.vision import classify_local, classify_plant  # noqa: E402
 
@@ -30,7 +31,7 @@ def gt_stem(p, classes=None):
 
 
 def main():
-    with open(os.path.join("models", "classes.json"), encoding="utf-8") as f:
+    with open(os.path.join(cfg.BASE_DIR, "models", "classes.json"), encoding="utf-8") as f:
         classes = json.load(f)
 
     paths = sorted(p for p in glob.glob(os.path.join(cfg.TEST_DIR, "*"))
@@ -66,7 +67,8 @@ def main():
         )
 
     n = len(paths)
-    os.makedirs("指标", exist_ok=True)
+    OUT_DIR = os.path.join(cfg.BASE_DIR, "results", "cv")
+    os.makedirs(OUT_DIR, exist_ok=True)
     out = [
         "# 本地模型 vs 大模型 对比评测",
         "",
@@ -82,10 +84,10 @@ def main():
         "> 注:本地模型为大模型(DeepSeek)对具体品种的命名可能比训练类名更细",
         ">(如 '草球' vs '仙人掌'),按 Top-1/Top-3 分别统计以保持诚实可比。",
     ]
-    with open(os.path.join("指标", "对比表.md"), "w", encoding="utf-8") as f:
+    with open(os.path.join(OUT_DIR, "对比表.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(out))
     print("\n".join(out))
-    print(f"\n对比表已保存 -> 指标/对比表.md")
+    print(f"\n对比表已保存 -> results/cv/对比表.md")
 
 
 if __name__ == "__main__":
