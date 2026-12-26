@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "plant-qa"
+version = "0.1.0"
+description = "植物识别与养护问答系统:DeepSeek 视觉 + 本地 MobileNet + 本地知识库检索 + FastAPI 多页面界面"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+  "openai",
+  "fastapi",
+  "uvicorn",
+  "jinja2",
+  "python-multipart",
+  "httpx",
+  "torch",
+  "torchvision",
+  "pillow",
+  "numpy",
+  "matplotlib",
+  "icrawler",
+  "sentence-transformers>=3.0",
+  "transformers>=4.51.0",
+  "jieba",
+  "rank_bm25",
+]
+
+[project.scripts]
+plant-qa = "plant_qa.__main__:main"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"plant_qa.web" = ["templates/**/*", "static/**/*"]

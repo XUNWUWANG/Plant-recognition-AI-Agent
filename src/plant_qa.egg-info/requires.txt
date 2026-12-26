@@ -1,0 +1,16 @@
+openai
+fastapi
+uvicorn
+jinja2
+python-multipart
+httpx
+torch
+torchvision
+pillow
+numpy
+matplotlib
+icrawler
+sentence-transformers>=3.0
+transformers>=4.51.0
+jieba
+rank_bm25

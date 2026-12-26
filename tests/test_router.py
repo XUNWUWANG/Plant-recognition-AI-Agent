@@ -4,9 +4,12 @@ import os
 import sys
 import unittest
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+for _p in (os.path.join(_ROOT, "src"), _ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
-from retrieval import rag, router  # noqa: E402
+from plant_qa.retrieval import rag, router  # noqa: E402
 
 
 class TestRouter(unittest.TestCase):

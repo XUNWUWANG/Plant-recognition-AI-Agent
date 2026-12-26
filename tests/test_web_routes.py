@@ -6,12 +6,15 @@ import sys
 import tempfile
 import unittest
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+for _p in (os.path.join(_ROOT, "src"), _ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from auth import service as auth  # noqa: E402
-from db import messages as msg_db  # noqa: E402
+from plant_qa.auth import service as auth  # noqa: E402
+from plant_qa.db import messages as msg_db  # noqa: E402
 from scripts import init_db as init_mod  # noqa: E402
 
 _TMP = tempfile.mkdtemp()
@@ -21,7 +24,7 @@ init_mod.init_db(_DB, verbose=False, admin_password="adminpw")
 auth.create_user("alice", "alicepw", role="user", db_path=_DB)
 auth.create_user("bob", "bobpw", role="user", db_path=_DB)
 
-from web.app import app  # noqa: E402
+from plant_qa.web.app import app  # noqa: E402
 
 USER_PAGES = ["/", "/qa", "/diagnosis", "/history", "/messages", "/account"]
 
@@ -140,7 +143,7 @@ ADMIN_PAGES = ["/admin", "/admin/plants", "/admin/eval", "/admin/kb",
 
 
 def _row(sql, params=()):
-    from db.connection import query_one
+    from plant_qa.db.connection import query_one
     return query_one(sql, params, path=_DB)
 
 

@@ -1,0 +1,2 @@
+[console_scripts]
+plant-qa = plant_qa.__main__:main

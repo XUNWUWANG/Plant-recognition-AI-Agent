@@ -8,9 +8,11 @@
 import glob
 import json
 import os
+import sys
 
-import config as cfg
-from tools import classify_local, classify_plant
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "src"))
+from plant_qa import config as cfg  # noqa: E402
+from plant_qa.vision import classify_local, classify_plant  # noqa: E402
 
 
 def is_image(p):

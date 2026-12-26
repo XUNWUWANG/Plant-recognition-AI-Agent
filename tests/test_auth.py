@@ -6,11 +6,14 @@ import sys
 import tempfile
 import unittest
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+for _p in (os.path.join(_ROOT, "src"), _ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
-from auth import security  # noqa: E402
-from auth import service as auth  # noqa: E402
-from db import qa as qa_db  # noqa: E402
+from plant_qa.auth import security  # noqa: E402
+from plant_qa.auth import service as auth  # noqa: E402
+from plant_qa.db import qa as qa_db  # noqa: E402
 from scripts import init_db as init_mod  # noqa: E402
 
 
@@ -87,7 +90,7 @@ class TestAuth(unittest.TestCase):
         self.assertIsNone(auth.ensure_admin(self.db, verbose=False))
 
     def test_ui_requires_login_and_records_history(self):
-        from plant.services import account as plant_ui
+        from plant_qa.services import account as plant_ui
 
         out, qa_id = plant_ui.run_qa(None, "本地模型识别", "绿萝怎么养",
                                      token=None, db_path=self.db)

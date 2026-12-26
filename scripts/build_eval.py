@@ -12,7 +12,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from retrieval import rag, settings as st  # noqa: E402
+from plant_qa.retrieval import rag, settings as st  # noqa: E402
 
 TEMPLATES = {
     "光照": ("{plant}需要多少光照？", "entity"),
@@ -165,7 +165,7 @@ def blind_audit(path=None):
 
     无 API,仅用知识库文本与 jieba 分词;有疑似项则列出并退出非零。
     """
-    from retrieval import retrievers
+    from plant_qa.retrieval import retrievers
 
     path = path or os.path.join(st.EVAL_DIR, "blind_queries.jsonl")
     cases = _load_jsonl(path)

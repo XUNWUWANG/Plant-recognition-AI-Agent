@@ -9,12 +9,15 @@ import types
 import unittest
 from unittest.mock import patch
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+for _p in (os.path.join(_ROOT, "src"), _ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
-from auth import service as auth  # noqa: E402
-from plant.services import diagnosis as page  # noqa: E402
+from plant_qa.auth import service as auth  # noqa: E402
+from plant_qa.services import diagnosis as page  # noqa: E402
 from scripts import init_db as init_mod  # noqa: E402
-from vision import diagnosis as diag  # noqa: E402
+from plant_qa.vision import diagnosis as diag  # noqa: E402
 
 IMG = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                    "screenshots", "界面预览.png")

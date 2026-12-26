@@ -5,11 +5,14 @@ import sys
 import tempfile
 import unittest
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+for _p in (os.path.join(_ROOT, "src"), _ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
-from auth import service as auth  # noqa: E402
-from db import messages as msg_db  # noqa: E402
-from plant.services import messages as page  # noqa: E402
+from plant_qa.auth import service as auth  # noqa: E402
+from plant_qa.db import messages as msg_db  # noqa: E402
+from plant_qa.services import messages as page  # noqa: E402
 from scripts import init_db as init_mod  # noqa: E402
 
 

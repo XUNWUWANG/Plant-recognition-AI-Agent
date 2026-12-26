@@ -18,6 +18,7 @@
 import argparse
 import json
 import os
+import sys
 import random
 import shutil
 
@@ -27,7 +28,8 @@ import torch.optim as optim
 from torch.utils.data import DataLoader
 from torchvision import datasets, models, transforms
 
-import config as cfg
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "src"))
+from plant_qa import config as cfg  # noqa: E402
 
 # ---------- 参数 ----------
 ap = argparse.ArgumentParser()

@@ -14,9 +14,9 @@ import sys
 from datetime import datetime
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "src"))
 
-from retrieval import rag, settings as st  # noqa: E402
+from plant_qa.retrieval import rag, settings as st  # noqa: E402
 
 SCHEMA_PATH = os.path.join(ROOT, "data", "schema.sql")
 _LATIN_RE = re.compile(r"^[A-Za-z][A-Za-z .]*$")
@@ -144,7 +144,7 @@ def init_db(db_path=None, force=False, schema_path=SCHEMA_PATH, verbose=True,
 
 def _ensure_admin(db_path, admin_password=None, verbose=True):
     """首次初始化时创建默认管理员并打印初始密码(CR-016)。"""
-    from auth import service as auth_service
+    from plant_qa.auth import service as auth_service
     auth_service.ensure_admin(db_path, password=admin_password, verbose=verbose)
 
 

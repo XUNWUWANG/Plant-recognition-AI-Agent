@@ -16,9 +16,9 @@ import sys
 from datetime import datetime
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "src"))
 
-from retrieval import kb_parse, settings as st  # noqa: E402
+from plant_qa.retrieval import kb_parse, settings as st  # noqa: E402
 
 ALLOWED_EXT = (".txt", ".md")
 _LATIN_RE = re.compile(r"^[A-Za-z][A-Za-z .]*$")
