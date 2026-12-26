@@ -20,7 +20,7 @@ from scripts import init_db as init_mod  # noqa: E402
 from plant_qa.vision import diagnosis as diag  # noqa: E402
 
 IMG = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                   "screenshots", "界面预览.png")
+                   "screenshots", "qa.png")
 
 
 def _fake_client(content=None, exc=None):

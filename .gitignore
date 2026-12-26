@@ -5,6 +5,10 @@
 .venv/
 __pycache__/
 *.pyc
+*.egg-info/
+build/
+dist/
+.claude/
 
 # === 大数据集(体积大,可用 download_images.py 重新采集)===
 data/*

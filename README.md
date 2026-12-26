@@ -4,7 +4,9 @@
 
 ## 界面预览
 
-![界面预览](screenshots/界面预览.png)
+![识别问答页](screenshots/qa.png)
+
+![管理端总览](screenshots/admin_dashboard.png)
 
 ## 一、目录结构
 
@@ -39,6 +41,8 @@ GraduationProject/
 
 ```bash
 pip install -r requirements.txt
+# 或标准安装(可编辑模式,与 pyproject.toml 同步)
+pip install -e .
 ```
 
 - 若需 GPU 训练(可选,推荐):安装 CUDA 版 PyTorch
@@ -63,6 +67,8 @@ DEEPSEEK_API_KEY=sk-你的key
 ```bash
 # 启动 Web 界面(FastAPI 多页面,浏览器打开 http://127.0.0.1:7860/login)
 python app.py
+# 已执行 pip install -e . 时也可用模块方式启动
+python -m plant_qa
 # 页面:登录 / 用户端(首页、识别问答、病虫害诊断、历史记录、消息与公告、账号设置)
 #      管理端(总览、基础数据、评测题与看板、知识库、公告与消息、数据字典/导入导出)
 # 管理员登录后默认进入 /admin,普通用户默认进入 /
