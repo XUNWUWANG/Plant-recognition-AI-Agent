@@ -96,10 +96,25 @@ python -m retrieval.rag --stats
 # 单元测试
 python -m unittest discover -s tests
 
-# 应用数据库(CR-015):建表并导入知识库,再导出检索缓存
-python scripts/init_db.py
+# 应用数据库(CR-015/016):建表并导入知识库,再导出检索缓存
+python scripts/init_db.py            # 首次会创建 admin 并打印初始密码(随机)
 python scripts/export_chunks.py
+
+# 评测题与旧评测日志迁入 app.db(CR-017)
+python scripts/import_eval.py
+python scripts/migrate_eval_db.py
+
+# 可选:导入/导出基础数据(CR-024)
+python scripts/export_data.py --what plants --format json --out plants.json
+python scripts/import_data.py --what plants --file plants.json --dry-run
+
+# 可选:导入知识文档并重建索引(CR-022)
+python scripts/import_kb_doc.py --file path/to/doc.txt
 ```
+
+> 登录:启动界面后使用 `admin` + `init_db.py` 打印的初始密码登录,并尽快在“修改密码”页修改。
+
+功能模块:登录/角色;植物识别与养护问答;问答历史与反馈;病虫害图片辅助诊断;消息与公告;管理端(植物/病虫害/养护模板、评测题与看板、知识文档/切片与重建索引、数据字典与导入导出)。
 
 ## 五、检索子系统
 
