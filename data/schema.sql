@@ -33,3 +33,57 @@ CREATE TABLE IF NOT EXISTS knowledge_chunk (
 );
 
 CREATE INDEX IF NOT EXISTS idx_knowledge_chunk_plant ON knowledge_chunk(plant_id);
+
+-- 评测题与实验记录(CR-017)
+
+CREATE TABLE IF NOT EXISTS eval_case (
+  id TEXT PRIMARY KEY,
+  query TEXT NOT NULL,
+  type TEXT NOT NULL,
+  difficulty TEXT,
+  plant_hint TEXT,
+  split TEXT NOT NULL,
+  note TEXT
+);
+
+CREATE TABLE IF NOT EXISTS eval_relevance (
+  case_id TEXT NOT NULL REFERENCES eval_case(id) ON DELETE CASCADE,
+  chunk_id TEXT NOT NULL REFERENCES knowledge_chunk(chunk_id) ON DELETE CASCADE,
+  grade INTEGER NOT NULL DEFAULT 1,
+  PRIMARY KEY (case_id, chunk_id)
+);
+
+CREATE TABLE IF NOT EXISTS eval_run (
+  run_id INTEGER PRIMARY KEY,
+  config TEXT,
+  created_at TEXT,
+  recall5 REAL,
+  mrr REAL,
+  latency_med_ms REAL,
+  latency_p95_ms REAL
+);
+
+CREATE TABLE IF NOT EXISTS case_result (
+  id INTEGER PRIMARY KEY,
+  run_id INTEGER,
+  case_id TEXT,
+  type TEXT,
+  route TEXT,
+  retried INTEGER,
+  recall5 REAL,
+  mrr REAL,
+  latency_ms REAL,
+  top1_id TEXT,
+  top1_score REAL,
+  top1_hit INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS route_trace (
+  id INTEGER PRIMARY KEY,
+  run_id INTEGER,
+  case_id TEXT,
+  route TEXT,
+  retried INTEGER,
+  coverage REAL,
+  top1_cos REAL
+);
